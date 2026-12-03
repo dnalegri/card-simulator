@@ -18,6 +18,7 @@ also in addition there should be a rules section for the player to look at for h
 
 Change: let's also add gin rummy, source from this https://www.britannica.com/topic/gin-rummy
 After play: can we improve the table design a bit based on these references? i know it is 2d but can we add some more elements to the asset to make it look more like a table? let's also work on the menu screen design to improve it to look better, i have attached the cards for font reference and symbol reference (references/table-blue.png, references/table-brown.png, references/card-faces.png)
+After play: when betting and clicking the sound does not sound rich or meaningful, and the sound of going around the table doesn't either. the sounds need improvement in general. from the main menu select screen to clicking on chips and cards. this needs improvement and should sound less arcadey
 
 **Pitch:** Sit down at a dark online-style card room, pick Hold'em, Blackjack, Baccarat or Gin Rummy, and play real casino and parlour hands with clickable chips from one bankroll.
 
@@ -61,6 +62,7 @@ Hold'em bots play tight-aggressive with randomness: they raise good hands, bluff
 - [x] Clickable chip tray ($1, $5, $25, $100, $500); cards and chips drawn in the page
 - [x] Rules section for all four games: hand rankings, actions (call, raise, fold, check, all-in, hit, stand, double, split, knock), bet sizes and payouts, each rule marked Britannica or standard practice
 - [x] Short pauses for dealing and bot moves; the pot slides to the winner
+- [x] Table sounds built from filtered noise and wooden tones in a small room: clay chip clacks (one per chip in a bet), card swishes and flips, a knuckle knock for a check or a gin knock, a riffle shuffle before each deal, chips pushed with a pot, soft presses for menus and buttons, and a two-note wooden cue for your turn
 
 ## Keep
 -
@@ -68,6 +70,7 @@ Hold'em bots play tight-aggressive with randomness: they raise good hands, bluff
 ## Avoid
 - tags and pills, excessive italics, over the top detailed UI, containers with borders, eyebrows, squircles, all caps subtitles, gradient backgrounds, periods in titles *(you said)*
 - The screenshot's site branding and avatars
+- arcadey sounds: "should sound less arcadey" *(you said)*
 
 ## Out of scope
 - Online play against people: needs a server (bots stand in)

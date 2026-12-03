@@ -357,9 +357,9 @@ const mouse = { x: -1, y: -1 };
 const clicks = [];
 const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 const hover = b => inside(b, mouse.x, mouse.y);
-function hot(x, y, w, h, fn, opt = {}) { const b = { x, y, w, h, fn, enabled: opt.enabled !== false, key: opt.key }; ui.push(b); return b; }
+function hot(x, y, w, h, fn, opt = {}) { const b = { x, y, w, h, fn, enabled: opt.enabled !== false, key: opt.key, snd: opt.snd }; ui.push(b); return b; }
 function button(label, x, y, w, h, fn, opt = {}) {
-  const b = hot(x, y, w, h, fn, opt);
+  const b = hot(x, y, w, h, fn, { snd: true, ...opt });
   const primary = opt.kind === 'primary';
   ctx.save(); ctx.globalAlpha = b.enabled ? 1 : 0.35;
   rr(ctx, x, y, w, h, 4);
@@ -372,7 +372,7 @@ function button(label, x, y, w, h, fn, opt = {}) {
 function textButton(label, x, y, size, fn, align = 'left', opt = {}) {
   ctx.font = `600 ${size}px ${FONT}`; const w = ctx.measureText(label).width;
   const bx = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
-  const b = hot(bx - 6, y - size * 0.8, w + 12, size * 1.6, fn, opt);
+  const b = hot(bx - 6, y - size * 0.8, w + 12, size * 1.6, fn, { snd: true, ...opt });
   text(label, x, y, size, !b.enabled ? COL.dim : hover(b) ? COL.text : COL.muted, align, 600);
   return b;
 }
@@ -406,29 +406,114 @@ addEventListener('pointerup', () => { dragging = null; });
 addEventListener('blur', () => down.clear());
 
 // ---- Audio ------------------------------------------------------------------------------
-let audio = null, muted = false;
+// Every sound is built from filtered noise and short wooden tones, sent through a small room
+// and a gentle compressor: clay chips clack, cards swish, a check is a knuckle knock.
+let audio = null, muted = false, jitN = 0;
+const jit = () => { const x = Math.sin(++jitN * 12.9898) * 43758.5453; return x - Math.floor(x); }; // sound variation only, never the game's rng()
 function startAudio() {
   if (!audio) {
     const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
     const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
-    out.connect(ac.destination); audio = { ac, out };
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.15;
+    out.connect(comp).connect(ac.destination);
+    const len = Math.floor(ac.sampleRate * 0.7), ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (jit() * 2 - 1) * Math.pow(1 - i / len, 3.4); }
+    const rev = ac.createConvolver(); rev.buffer = ir;
+    const wet = ac.createGain(); wet.gain.value = tune.sfx_room; rev.connect(wet).connect(out);
+    const noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = jit() * 2 - 1;
+    audio = { ac, out, rev, wet, noiseBuf };
   }
-  if (audio.ac.state === 'suspended') audio.ac.resume();
+  if (audio.ac.state === 'suspended') audio.ac.resume().catch(() => {}); // an offline context a check injects cannot resume
 }
 function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
-addEventListener('tune', () => setMuted(muted));
-function tone(freq, dur, type = 'square', vol = 0.3) {
-  if (!audio || muted) return;
-  const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
-  o.type = type; o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
+addEventListener('tune', () => { setMuted(muted); if (audio) audio.wet.gain.value = tune.sfx_room; });
+/** An envelope on node: quick attack, exponential decay, a send to the room. */
+function env(node, t, gain, attack, decay, room) {
+  const { ac } = audio, g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(gain, 0.0002), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  node.connect(g); g.connect(audio.out);
+  if (room) { const s = ac.createGain(); s.gain.value = room; g.connect(s); s.connect(audio.rev); }
 }
+/** Filtered noise: the body of every chip, card and knock. f0 sweeps to f1 over dur. */
+function noise(t, dur, type, f0, f1, q, gain, attack = 0.002, room = 1) {
+  const { ac } = audio, src = ac.createBufferSource(), f = ac.createBiquadFilter();
+  src.buffer = audio.noiseBuf; src.loop = true;
+  f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  src.connect(f); env(f, t, gain, attack, dur, room);
+  src.start(t, jit() * 0.8); src.stop(t + attack + dur + 0.05);
+}
+/** A short pitched tone: the ring of clay or wood. */
+function ring(t, freq, dur, gain, room = 1, type = 'sine') {
+  const { ac } = audio, o = ac.createOscillator();
+  o.type = type; o.frequency.value = freq;
+  env(o, t, gain, 0.002, dur, room); o.start(t); o.stop(t + dur + 0.05);
+}
+const now = () => audio.ac.currentTime + 0.005;
+const live_ = () => audio && !muted;
+/** One clay chip landing on another: a bright clack, its ring, and a small bounce. */
+function clack(t, k = 1) {
+  const f = 2700 + jit() * 1100, v = tune.sfx_chips * k * 6; // narrow filters strip most of the noise: 6 brings a chip level with a knock
+  noise(t, 0.028, 'bandpass', f, f * 0.85, 3.2, 0.55 * v);
+  noise(t, 0.01, 'highpass', 5200, 5200, 0.7, 0.22 * v);
+  ring(t, f * 0.62, 0.04, 0.05 * v);
+  noise(t + 0.016 + jit() * 0.012, 0.018, 'bandpass', f * 1.08, f, 3, 0.16 * v);
+}
+const chipsIn = amount => { let n = 0, left = Math.round(amount); for (const d of [500, 100, 25, 5, 1]) { n += Math.floor(left / d); left %= d; } return clamp(n, 1, 6); };
 const sfx = {
-  card() { tone(1500, 0.03, 'triangle', 0.08); },
-  chip() { tone(2600, 0.04, 'square', 0.04); tone(3300, 0.03, 'triangle', 0.04); },
-  fold() { tone(260, 0.06, 'sine', 0.06); },
-  win() { tone(660, 0.14, 'sine', 0.12); tone(990, 0.2, 'sine', 0.08); },
+  /** A chip set down. */
+  chip() { if (live_()) clack(now()); },
+  /** Chips for an amount: a short run of clacks, one per chip, settling lower. */
+  bet(amount) {
+    if (!live_()) return; const t = now(), n = chipsIn(amount);
+    for (let i = 0; i < n; i++) clack(t + i * (0.035 + jit() * 0.03), 1 - i * 0.07);
+  },
+  /** A pot pushed across the felt: the slide, then the chips settling. */
+  push(mine = true) {
+    if (!live_()) return; const t = now(), v = mine ? 1 : 0.45;
+    noise(t, 0.42, 'lowpass', 1500, 600, 0.7, 0.36 * v * tune.sfx_chips, 0.05);
+    for (let i = 0; i < 9; i++) clack(t + 0.06 + i * 0.045 + jit() * 0.03, (0.55 - i * 0.03) * v);
+  },
+  /** A card dealt: a swish through the air and a soft landing. */
+  card() {
+    if (!live_()) return; const t = now(), v = tune.sfx_cards * 6;
+    noise(t, 0.085, 'bandpass', 3400 + jit() * 600, 900, 0.9, 0.3 * v, 0.006);
+    noise(t + 0.075, 0.03, 'lowpass', 900, 500, 0.7, 0.16 * v, 0.002, 0.6);
+  },
+  /** A card turned over. */
+  flip() {
+    if (!live_()) return; const t = now(), v = tune.sfx_cards * 4;
+    noise(t, 0.016, 'highpass', 2600, 2600, 0.7, 0.22 * v);
+    noise(t + 0.01, 0.05, 'bandpass', 2400, 1200, 1, 0.14 * v);
+  },
+  /** Cards pushed into the muck. */
+  fold() { if (live_()) noise(now(), 0.16, 'lowpass', 2400, 700, 0.6, 1.2 * tune.sfx_cards, 0.01); },
+  /** A knuckle rap on the rail: a check, or a gin knock. */
+  knock(n = 2) {
+    if (!live_()) return; const t = now();
+    for (let i = 0; i < n; i++) { const s = t + i * 0.12; ring(s, 140 + jit() * 20, 0.07, 0.32, 0.5); noise(s, 0.04, 'lowpass', 450, 280, 0.8, 0.35, 0.001, 0.5); }
+  },
+  /** A riffle shuffle: quick paper snaps that speed up, then the bridge. */
+  shuffle() {
+    if (!live_()) return; const t = now(), v = tune.sfx_cards * 0.25; let s = t;
+    for (let i = 0; i < 26; i++) { noise(s, 0.007, 'highpass', 3200 + jit() * 1500, 3200, 0.8, 0.1 * v, 0.001, 0.12); s += 0.028 - i * 0.0006; }
+    noise(s + 0.04, 0.14, 'lowpass', 1600, 600, 0.6, 0.12 * v, 0.02);
+  },
+  /** A soft press for menus and buttons. */
+  click() {
+    if (!live_()) return; const t = now(), v = tune.sfx_ui * 14;
+    noise(t, 0.012, 'bandpass', 1500, 1300, 1.1, 0.16 * v, 0.001, 0.3); ring(t, 230, 0.03, 0.06 * v, 0.3);
+  },
+  /** Your turn: two soft notes, like a struck wooden bar. */
+  turn() {
+    if (!live_()) return; const t = now(), v = tune.sfx_ui * 3;
+    [[0, 523.25], [0.12, 783.99]].forEach(([d, f]) => {
+      ring(t + d, f, 0.38, 0.07 * v, 0.6); ring(t + d, f * 3.98, 0.05, 0.012 * v, 0.3);
+      noise(t + d, 0.008, 'bandpass', f * 2, f * 2, 2, 0.04 * v, 0.001, 0.3);
+    });
+  },
 };
 
 // ---- Timing: every table waits on the fixed step, never the real clock ----------------------
@@ -506,7 +591,7 @@ function holdemSit() {
 function holdemBuyIn() {
   const me = H.seats[0], amt = Math.min(tune.buy_in, Math.floor(state.bank));
   if (amt < tune.big_blind) return;
-  state.bank -= amt; me.stack += amt; me.out = false; sfx.chip();
+  state.bank -= amt; me.stack += amt; me.out = false; sfx.bet(amt);
 }
 function holdemLeave() {
   const me = H.seats[0];
@@ -516,7 +601,7 @@ function holdemLeave() {
   }
   state.bank += me.stack; me.stack = 0; me.out = true;
 }
-function put(s, a) { a = Math.min(a, s.stack); s.stack -= a; s.bet += a; s.contrib += a; if (s.stack === 0) s.allIn = true; if (a > 0) sfx.chip(); }
+function put(s, a) { a = Math.min(a, s.stack); s.stack -= a; s.bet += a; s.contrib += a; if (s.stack === 0) s.allIn = true; if (a > 0) sfx.bet(a); }
 function startHand() {
   H.handNo++;
   H.seats.forEach((s, i) => { if (i > 0 && s.stack < tune.big_blind) H.seats[i] = newBot(); }); // a seat never stays empty
@@ -525,20 +610,20 @@ function startHand() {
     last: '', shown: '', won: 0, best: null, inHand: !s.out && s.stack > 0 }));
   // shortcut: a full table never plays heads-up, so the heads-up blind order is not built; add it if seats can stay empty
   H.board = []; H.msg = ''; H.slides = [];
-  H.deck = R.shuffle(R.deck(1), rng);
+  H.deck = R.shuffle(R.deck(1), rng); sfx.shuffle();
   H.button = nextIn(H.button);
   const sb = nextIn(H.button), bb = nextIn(sb);
   put(H.seats[sb], tune.small_blind); H.seats[sb].last = 'Small blind';
   put(H.seats[bb], tune.big_blind); H.seats[bb].last = 'Big blind';
   H.currentBet = tune.big_blind; H.minRaise = tune.big_blind;
   H.street = 'deal';
-  let k = 0;
+  let k = 0, lead = 0.7; // the shuffle, then the deal
   const first = sb;
   for (let round = 0; round < 2; round++) {
     let i = first;
-    do { const s = H.seats[i]; s.cards.push(dealt(H.deck.pop(), tune.deal_gap * k)); later(H, tune.deal_gap * k, sfx.card); k++; i = nextIn(i); } while (i !== first);
+    do { const s = H.seats[i]; s.cards.push(dealt(H.deck.pop(), lead + tune.deal_gap * k)); later(H, lead + tune.deal_gap * k, sfx.card); k++; i = nextIn(i); } while (i !== first);
   }
-  later(H, tune.deal_gap * k + tune.card_fly, () => { H.street = 'preflop'; proceed(bb); });
+  later(H, lead + tune.deal_gap * k + tune.card_fly, () => { H.street = 'preflop'; proceed(bb); });
 }
 function needsAct(s) { return canAct(s) && (!s.acted || s.bet < H.currentBet); }
 function proceed(from) {
@@ -551,14 +636,14 @@ function turn(i) {
   if (H.seats[i].bot) {
     const me = H.seats[0];
     later(H, live(me) ? tune.bot_think : tune.bot_think_folded, () => botAct(i));
-  } else { H.raiseTo = minRaiseTo(H.seats[0]); events.push('your turn'); }
+  } else { H.raiseTo = minRaiseTo(H.seats[0]); events.push('your turn'); sfx.turn(); }
 }
 const minRaiseTo = s => Math.min(H.currentBet + H.minRaise, s.bet + s.stack);
 /** One action by seat i: fold, check, call, or raise to a total for this round. */
 function act(i, type, to) {
   const s = H.seats[i]; H.cur = -1;
   if (type === 'fold') { s.folded = true; s.last = 'Fold'; sfx.fold(); }
-  else if (type === 'check') s.last = 'Check';
+  else if (type === 'check') { s.last = 'Check'; sfx.knock(); }
   else if (type === 'call') { const a = Math.min(H.currentBet - s.bet, s.stack); put(s, a); s.last = s.allIn ? 'All-in' : `Call ${fmt(a)}`; }
   else {
     to = Math.min(to, s.bet + s.stack);
@@ -595,7 +680,7 @@ function award(won) {
     H.slides.push({ i, amount: amt, at: state.t });
   });
   H.seats.forEach(s => { s.contrib = 0; s.bet = 0; });
-  if (won[0] > 0) sfx.win();
+  sfx.push(won[0] > 0);
   H.street = 'done'; H.cur = -1;
   later(H, tune.next_hand, startHand);
 }
@@ -610,6 +695,7 @@ function showdown() {
   const lv = H.seats.map(live);
   const vals = H.seats.map((s, i) => (lv[i] ? R.best(s.cards.concat(H.board)) : null));
   H.seats.forEach((s, i) => { if (lv[i]) { s.shown = R.handName(vals[i].v); s.best = vals[i].cards; } });
+  sfx.flip();
   const pots = R.pots(H.seats.map(s => s.contrib), lv);
   const won = new Array(9).fill(0);
   const fromButton = i => (i - H.button - 1 + 9) % 9;
@@ -687,14 +773,14 @@ function bjChip(v) {
 function bjClear() { if (B.phase !== 'bet') return; state.bank += B.bet; B.bet = 0; }
 function bjRebet() {
   if (B.phase === 'done') bjClearTable();
-  if (B.bet === 0 && B.last && state.bank >= B.last) { state.bank -= B.last; B.bet = B.last; sfx.chip(); }
+  if (B.bet === 0 && B.last && state.bank >= B.last) { state.bank -= B.last; B.bet = B.last; sfx.bet(B.last); }
   bjDeal();
 }
 function bjDeal() {
   if (B.phase === 'done') return bjRebet();
   if (B.phase !== 'bet') return;
   if (B.bet < tune.bj_min) { B.msg = `The table minimum is ${fmt(tune.bj_min)}`; return; }
-  if (B.shoe.length <= B.cut) { B.shoe = R.shuffle(R.deck(tune.bj_decks), rng); B.cut = Math.floor(B.shoe.length * (1 - tune.bj_penetration)); }
+  if (B.shoe.length <= B.cut) { B.shoe = R.shuffle(R.deck(tune.bj_decks), rng); B.cut = Math.floor(B.shoe.length * (1 - tune.bj_penetration)); sfx.shuffle(); }
   B.last = B.bet;
   const h = { cards: [], bet: B.bet, done: false, res: '', paid: 0 };
   B.hands = [h]; B.bet = 0; B.dealer = []; B.phase = 'dealing'; B.active = 0; B.ins = 0; B.msg = '';
@@ -709,14 +795,14 @@ function bjAfterDeal() {
 }
 function bjInsure(take) {
   if (B.phase !== 'insurance') return;
-  if (take) { B.ins = B.hands[0].bet / 2; state.bank -= B.ins; sfx.chip(); }
+  if (take) { B.ins = B.hands[0].bet / 2; state.bank -= B.ins; sfx.bet(B.ins); }
   bjPeek();
 }
 function bjPay(h, mult, res) { const amt = h.bet * mult; state.bank += amt; h.paid = amt - h.bet; h.res = res; }
 function bjPeek() {
   const up = B.dealer[0], h = B.hands[0], dealerBJ = R.isNatural(B.dealer);
   if ((up.r === 14 || up.r >= 10) && dealerBJ) {
-    B.dealer[1].down = false;
+    B.dealer[1].down = false; sfx.flip();
     let m = 'Dealer has blackjack';
     if (B.ins) { state.bank += B.ins * 3; m += `. Insurance pays ${fmt(B.ins * 2)}`; }
     if (R.isNatural(h.cards)) bjPay(h, 1, 'Push'); else { h.paid = -h.bet; h.res = 'Lose'; }
@@ -725,7 +811,7 @@ function bjPeek() {
   let m = '';
   if (B.ins) { m = 'No dealer blackjack. Insurance lost. '; B.ins = 0; }
   if (R.isNatural(h.cards)) {
-    B.dealer[1].down = false; bjPay(h, 1 + tune.bj_natural_pays, 'Blackjack'); sfx.win();
+    B.dealer[1].down = false; bjPay(h, 1 + tune.bj_natural_pays, 'Blackjack'); sfx.flip(); sfx.push();
     B.msg = m + 'Blackjack pays 3 to 2'; B.phase = 'done'; return;
   }
   B.msg = m; B.phase = 'play'; B.active = 0;
@@ -744,14 +830,14 @@ function bjHit() {
 function bjStand() { if (B.phase !== 'play') return; bjCur().done = true; bjNext(); }
 function bjDouble() {
   if (!bjCanDouble()) return;
-  const h = bjCur(); state.bank -= h.bet; h.bet *= 2; h.doubled = true; sfx.chip();
+  const h = bjCur(); state.bank -= h.bet; h.doubled = true; sfx.bet(h.bet); h.bet *= 2;
   bjGive(h.cards); h.done = true;
   if (bjT(h) > 21) { h.res = 'Bust'; h.paid = -h.bet; }
   B.phase = 'wait'; later(B, tune.card_fly + 0.4, bjNext);
 }
 function bjSplit() {
   if (!bjCanSplit()) return;
-  const h = bjCur(), [a, b] = h.cards; state.bank -= h.bet; sfx.chip();
+  const h = bjCur(), [a, b] = h.cards; state.bank -= h.bet; sfx.bet(h.bet);
   const aces = a.r === 14;
   B.hands = [{ cards: [a], bet: h.bet, split: true, res: '', paid: 0 }, { cards: [b], bet: h.bet, split: true, res: '', paid: 0 }];
   bjGive(B.hands[0].cards, false, 0.1); bjGive(B.hands[1].cards, false, 0.1 + tune.deal_gap * 2);
@@ -769,7 +855,7 @@ function bjNext() {
     return;
   }
   B.active = B.hands.length - 1; B.phase = 'dealer';
-  B.dealer[1].down = false; sfx.card();
+  B.dealer[1].down = false; sfx.flip();
   if (B.hands.every(h => h.res === 'Bust')) { B.msg = 'Every hand busted. Dealer wins'; B.phase = 'done'; return; }
   const draw = () => {
     if (R.dealerDraws(B.dealer)) { bjGive(B.dealer); later(B, tune.card_fly + 0.45, draw); }
@@ -788,7 +874,7 @@ function bjSettle() {
     else { h.res = 'Lose'; h.paid = -h.bet; }
     net += h.paid;
   }
-  if (net > 0) sfx.win();
+  if (net > 0) sfx.push(); else if (net < 0) sfx.fold();
   B.msg = bust ? `Dealer busts with ${d}` : `Dealer has ${d}`;
   B.phase = 'done';
 }
@@ -811,7 +897,7 @@ function bacRebet() {
   if (C.phase !== 'bet') return;
   if (bacTotal() === 0 && C.last) {
     const need = C.last.player + C.last.banker + C.last.tie;
-    if (state.bank >= need) { state.bank -= need; C.bets = { ...C.last }; sfx.chip(); }
+    if (state.bank >= need) { state.bank -= need; C.bets = { ...C.last }; sfx.bet(need); }
   }
   bacDeal();
 }
@@ -819,7 +905,7 @@ function bacDeal() {
   if (C.phase === 'done') return bacRebet();
   if (C.phase !== 'bet') return;
   if (bacTotal() < tune.bac_min) { C.msg = `Bet at least ${fmt(tune.bac_min)} to deal`; return; }
-  if (C.shoe.length < tune.bac_cut) C.shoe = R.shuffle(R.deck(tune.bac_decks), rng);
+  if (C.shoe.length < tune.bac_cut) { C.shoe = R.shuffle(R.deck(tune.bac_decks), rng); sfx.shuffle(); }
   C.last = { ...C.bets }; C.phase = 'dealing'; C.msg = ''; C.P = []; C.Bk = [];
   const coup = R.baccaratCoup(() => C.shoe.pop());
   let t = 0;
@@ -842,7 +928,7 @@ function bacSettle(coup) {
   C.res = { winner: w, net };
   C.msg = (w === 'tie' ? `Tie, ${p} to ${k}` : w === 'player' ? `Player wins, ${p} to ${k}` : `Banker wins, ${k} to ${p}`)
     + (net > 0 ? ` · you win ${fmt(net)}` : net < 0 ? ` · you lose ${fmt(-net)}` : ' · your bets push');
-  if (net > 0) sfx.win();
+  if (net > 0) sfx.push(); else if (net < 0) sfx.fold();
   C.phase = 'done';
 }
 
@@ -860,13 +946,14 @@ function ginDeal() {
   G.dealer = other(G.dealer);
   const non = other(G.dealer), d = R.shuffle(R.deck(1), rng);
   G.you = []; G.bot = []; G.result = null; G.timers = [];
+  sfx.shuffle();
   let k = 0;
-  for (let n = 0; n < 10; n++) for (const w of [non, G.dealer]) { G[w].push(dealt(d.pop(), k * tune.deal_gap * 0.5)); later(G, k * tune.deal_gap * 0.5, sfx.card); k++; }
-  G.stock = d; G.discard = [dealt(G.stock.pop(), k * tune.deal_gap * 0.5)];
+  for (let n = 0; n < 10; n++) for (const w of [non, G.dealer]) { G[w].push(dealt(d.pop(), 0.7 + k * tune.deal_gap * 0.5)); later(G, 0.7 + k * tune.deal_gap * 0.5, sfx.card); k++; }
+  G.stock = d; G.discard = [dealt(G.stock.pop(), 0.7 + k * tune.deal_gap * 0.5)];
   G.phase = 'offer'; G.offers = 0; G.turn = non; G.stockOnly = false;
   G.msg = non === 'you' ? 'Take the upcard or pass' : `${G.botName} looks at the upcard`;
   G.phase = 'dealing';
-  later(G, k * tune.deal_gap * 0.5 + tune.card_fly, () => { G.phase = 'offer'; if (G.turn === 'bot') later(G, tune.bot_think, botGin); });
+  later(G, 0.7 + k * tune.deal_gap * 0.5 + tune.card_fly, () => { G.phase = 'offer'; if (G.turn === 'bot') later(G, tune.bot_think, botGin); });
 }
 function ginTake(w) { const c = G.discard.pop(); dealt(c); G[w].push(c); G.phase = 'discard'; G.stockOnly = false; sfx.card(); }
 function ginDraw(w) { const c = dealt(G.stock.pop()); G[w].push(c); G.phase = 'discard'; G.stockOnly = false; sfx.card(); }
@@ -887,6 +974,7 @@ function ginKnock(w) {
   const bd = R.ginBestDiscard(G[w]);
   if (bd.pts > tune.gin_knock) return;
   const h = G[w]; h.splice(h.indexOf(bd.card), 1); dealt(bd.card); G.discard.push(bd.card);
+  sfx.knock(bd.pts === 0 ? 1 : 3);
   ginResolve(w);
 }
 function botGin() {
@@ -918,7 +1006,7 @@ function ginResolve(kn) {
   const how = sc.how === 'undercut' ? `${nm(op)} ${op === 'you' ? 'undercut' : 'undercuts'} and ${op === 'you' ? 'score' : 'scores'} ${sc.points}`
     : `${nm(kn)} ${kn === 'you' ? 'score' : 'scores'} ${sc.points}`;
   G.msg = `${knock}. ${left}. ${how}`;
-  if (win === 'you') sfx.win();
+  later(G, 0.5, () => { sfx.flip(); if (win === 'you') sfx.push(); });
   G.phase = 'over'; G.turn = null;
   if (G.scores[win] >= tune.gin_target) {
     const t = R.ginGameTotal({ score: G.scores[win], boxes: G.boxes[win] }, { score: G.scores[other(win)], boxes: G.boxes[other(win)] }, tune.gin_game_bonus, tune.gin_box);
@@ -950,7 +1038,7 @@ function topBar() {
   const s = textButton(muted ? 'Sound off' : 'Sound on', x, 24, 17, () => setMuted(!muted), 'right', { key: 'KeyM' }); x = s.x - 26;
   const atTable = H.seats[0].stack;
   if (state.bank < tune.reload_below && atTable === 0) {
-    const b = textButton(`Reload ${fmt(tune.bankroll)}`, x, 24, 17, () => { state.bank += tune.bankroll; sfx.chip(); }, 'right'); x = b.x - 22;
+    const b = textButton(`Reload ${fmt(tune.bankroll)}`, x, 24, 17, () => { state.bank += tune.bankroll; sfx.push(); }, 'right'); x = b.x - 22;
   }
   if (atTable > 0) { text(`At table ${fmt(atTable)}`, x, 24, 17, COL.muted, 'right'); ctx.font = `400 17px ${FONT}`; x -= ctx.measureText(`At table ${fmt(atTable)}`).width + 22; }
   text(`Bankroll ${fmt(state.bank)}`, x, 24, 17, COL.text, 'right', 600);
@@ -970,7 +1058,7 @@ function drawLobby() {
   const ids = ['holdem', 'bj', 'bac', 'gin'];
   ids.forEach((id, i) => {
     const x = 64 + i * 292, y = 236, w = 276, h = 392, cx = x + w / 2;
-    const tile = hot(x, y, w, h, () => sit(id));
+    const tile = hot(x, y, w, h, () => sit(id), { snd: true });
     const lit = hover(tile);
     rr(ctx, x, y - (lit ? 4 : 0), w, h, 8); ctx.fillStyle = lit ? '#25303b' : '#1f2933'; ctx.fill();
     const ty = y - (lit ? 4 : 0);
@@ -1277,8 +1365,8 @@ function showRules(g) {
   rulesEl.querySelectorAll('section').forEach(s => { s.hidden = s.dataset.g !== g; });
   rulesEl.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
 }
-document.getElementById('rulesNav').addEventListener('click', e => { if (e.target.dataset.g) showRules(e.target.dataset.g); });
-document.getElementById('rulesClose').addEventListener('click', () => { rulesEl.hidden = true; });
+document.getElementById('rulesNav').addEventListener('click', e => { if (e.target.dataset.g) { sfx.click(); showRules(e.target.dataset.g); } });
+document.getElementById('rulesClose').addEventListener('click', () => { sfx.click(); rulesEl.hidden = true; });
 addEventListener('keydown', e => { if (!rulesEl.hidden && (e.code === 'Escape' || e.code === 'KeyR')) { rulesEl.hidden = true; e.stopImmediatePropagation(); hit.clear(); } }, true);
 (function buildRankings() {
   const S = { s: 0, h: 1, d: 2, c: 3 }, RK = { A: 14, K: 13, Q: 12, J: 11, T: 10 };
@@ -1327,9 +1415,9 @@ function step() {
     // one input per drawn frame, so each click meets the screen the player saw
     if (uiFresh && clicks.length) {
       const [x, y] = clicks.shift(); uiFresh = false;
-      for (let k = ui.length - 1; k >= 0; k--) { const b = ui[k]; if (inside(b, x, y)) { if (b.enabled) b.fn(); break; } }
+      for (let k = ui.length - 1; k >= 0; k--) { const b = ui[k]; if (inside(b, x, y)) { if (b.enabled) { if (b.snd) sfx.click(); b.fn(); } break; } }
     }
-    for (const b of ui.slice()) if (uiFresh && b.key && b.enabled && pressed(b.key)) { b.fn(); hit.delete(b.key); uiFresh = false; }
+    for (const b of ui.slice()) if (uiFresh && b.key && b.enabled && pressed(b.key)) { if (b.snd) sfx.click(); b.fn(); hit.delete(b.key); uiFresh = false; }
   } else clicks.length = 0;
   scenes[scene].update(STEP); hit.clear();
   state.bank = cents(state.bank);

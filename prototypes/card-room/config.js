@@ -5,7 +5,11 @@
 // through tune.<name> (index.html); the tweak panel, an add-on, writes them back here.
 window.CONFIG = {
   seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
-  volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
+  volume: { value: 0.6, min: 0, max: 1, step: 0.05 },
+  sfx_room: { value: 0.22, min: 0, max: 0.8, step: 0.02 },        // how much of each sound rings in the room
+  sfx_chips: { value: 0.9, min: 0, max: 1.5, step: 0.05 },        // chip clacks, bets and pushed pots
+  sfx_cards: { value: 0.85, min: 0, max: 1.5, step: 0.05 },       // deals, flips, folds, the shuffle
+  sfx_ui: { value: 0.7, min: 0, max: 1.5, step: 0.05 },           // menu and button presses, your-turn cue
 
   // Money
   bankroll: { value: 1000, min: 100, max: 10000, step: 100 },      // $ you start with, and a reload
