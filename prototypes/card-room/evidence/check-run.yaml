@@ -1,0 +1,120 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/158.0.0.0"
+time: "2026-12-02 18:25:56"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: fail
+    why: broken
+    evidence: "evidence/play.png"
+    item: "Look: flat dark slate room (#1c2630), charcoal oval table with a thin amber rail and a faint inner betting line; seats around the oval as dark discs with drawn initials, name and stack in plain text beneath; four-colour deck (spades charcoal, hearts red, diamonds blue, clubs green) with solid faces, big white rank and suit, small corner radii; solid chips with a white edge pattern, stacking in the pot; seat status (Fold, All-in, hand name at showdown) as plain text, never a tag; no gradients, bordered boxes, pills, squircles, all-caps subtitles, eyebrows or periods in titles. Gin uses the same oval with the bot across, stock and discard in the middle. Every figure drawn, no emoji, no plain circles."
+  - id: L2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "References: references/holdem-table.png (the oval table, the seat ring, four-colour cards, the pot label in the middle, action results under each seat; not its \"S\" avatars or boxed tags)."
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 2D · Camera: static, the table filling the window"
+  - id: F1
+    result: pass
+    evidence: "index.html:928"
+    item: "Lobby with four tables and one bankroll"
+  - id: F2
+    result: pass
+    evidence: "index.html:489"
+    item: "No-limit Hold'em, 9 seats (you and 8 bots), $1/$2 blinds, $200 buy-in, rotating button, burn cards, minimum-raise rule, side pots, showdown naming each hand, best 5 of 7 *(inferred (strong))*"
+  - id: F3
+    result: pass
+    evidence: "index.html:685"
+    item: "Blackjack: 6-deck shoe, dealer peeks on ace or ten, natural pays 3:2, dealer draws to 16 and stands on all 17s, split pairs, double on 10 or 11 (as Britannica), insurance on a dealer ace *(provisional: soft 17, insurance and the reshuffle are standard practice, not in Britannica)*"
+  - id: F4
+    result: pass
+    evidence: "rules.js:123"
+    item: "Baccarat (punto banco): 6 decks, naturals 8 or 9, player draws on 0–5 (the American rule), banker follows the standard tableau; Player 1:1, Banker 1:1 less 5%, Tie 8:1 *(provisional: tableau details and payouts not in Britannica)*"
+  - id: F5
+    result: pass
+    evidence: "index.html:874"
+    item: "Gin Rummy against one bot, per Britannica: 10 cards each, upcard offered non-dealer then dealer, then stock; melds are runs or sets of 3+; faces 10, aces 1; knock with 10 or less deadwood; opponent lays off; undercut bonus 25; gin bonus 25 and can't be undercut; game to 100 with a 100 game bonus, 25 per box, shutout doubles; settled at 10¢ a point *(provisional: ace low only, hand void with 2 cards left in stock — standard practice, not in Britannica)*"
+  - id: F6
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Clickable chip tray ($1, $5, $25, $100, $500); cards and chips drawn in the page"
+  - id: F7
+    result: pass
+    evidence: "index.html:1237"
+    item: "Rules section for all four games: hand rankings, actions (call, raise, fold, check, all-in, hit, stand, double, split, knock), bet sizes and payouts, each rule marked Britannica or standard practice"
+  - id: F8
+    result: pass
+    evidence: "index.html:560"
+    item: "Short pauses for dealing and bot moves; the pot slides to the winner"
+  - id: M1
+    result: pass
+    evidence: "index.html:928"
+    item: "A lobby with four tables (Hold'em $1/$2 no-limit, Blackjack, Baccarat, Gin Rummy at 10¢ a point) and the $1,000 bankroll at the top."
+  - id: M2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Clicking Hold'em buys in for $200; blinds post, cards fly to 9 seats, bots fold or call after short pauses."
+  - id: M3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Your turn lights up: you click Call, the flop turns, you check, on the river you raise with the slider, a bot folds, and the pot slides to your stack."
+  - id: M4
+    result: pass
+    evidence: "index.html:714"
+    item: "Back in the lobby you sit at Blackjack, click two chips, deal, and double down on 11."
+  - id: C1
+    result: pass
+    evidence: "index.html:616"
+    item: "Hold'em bots play tight-aggressive with randomness: they raise good hands, bluff sometimes, fold weak ones."
+  - id: C2
+    result: pass
+    evidence: "rules.js:112"
+    item: "Blackjack and Baccarat have their real house edge."
+  - id: C3
+    result: pass
+    evidence: "index.html:861"
+    item: "The Gin bot keeps its melds, discards high deadwood and knocks as soon as it can."
+  - id: C4
+    result: pass
+    evidence: "index.html:475"
+    item: "Busting a Hold'em stack means buying in again from the bankroll; a $0 bankroll offers \"Reload $1,000\"."
+  - id: C5
+    result: pass
+    evidence: "index.html:928"
+    item: "Nothing else is at stake."
+measures:
+  - id: step-time
+    value: 12.400
+    unit: ms
+    by: browser
+    detail: "mean 0.112 ms, slowest 12.400 ms, 762 steps"

@@ -1,0 +1,20 @@
+L1	broken	evidence/play.png	slate room, charcoal oval, amber rail, inner line, four-colour deck, chips with white edges, plain-text seat status, no gradients or bordered boxes; but seats show a drawn bust, not drawn initials
+L2	pass	evidence/play.png	oval table, seat ring with name, stack and action under each seat, four-colour cards, pot label in the middle; no S avatars or boxed tags
+L3	pass	evidence/play.png	2D static view, table fills the 1280x720 canvas scaled to the window
+F1	pass	index.html:928	lobby draws four tables; one state.bank shared by every table
+F2	pass	index.html:489	9 seats, $1/$2 blinds, $200 buy-in, button moves, burn before each street, minimum raise and short all-in rule in act(), side pots via R.pots (rules.js:80), showdown names each hand from best 5 of 7
+F3	pass	index.html:685	6-deck shoe with 75% penetration, peek on ace or ten, natural pays 3:2, dealer stands on all 17s (rules.test.js), split same rank, double on 10 or 11, insurance on ace; played in the pane: dealer bust paid $30
+F4	pass	rules.js:123	6 decks, naturals, player draws 0-5, standard tableau in R.bankerDraws, 1:1, 1:1 less 5%, 8:1 with push on tie; tableau tested in rules.test.js
+F5	pass	index.html:874	10 each from non-dealer, upcard offer order, melds, knock at 10 or less, lay-offs, undercut and gin bonuses, game to 100 with box and shutout via R.ginGameTotal, settled at 10c a point; a knock with 2 lay-offs scored 8 in the pane
+F6	pass	evidence/figures.png	five drawn chips in a clickable tray on every table; cards, suits and chips drawn as paths
+F7	pass	index.html:1237	rules overlay for all four games with hand rankings drawn as cards, actions, sizes and payouts, each block headed From Britannica or Standard practice
+F8	pass	index.html:560	deal_gap and bot_think pauses from config; award() slides the pot chips to each winner
+M1	pass	index.html:928	lobby lists the four tables with stakes lines and Bankroll $1,000 in the top bar
+M2	pass	evidence/play.png	sitting buys in $200 (Bankroll $800), blinds posted, cards dealt to 9 seats, bots folded and one raised after pauses
+M3	pass	evidence/play.png	your turn lights the seat ring; Call, Check, Raise with slider and presets; pot slides to the winner in award()
+M4	pass	index.html:714	blackjack chips, Deal, and Double on 10 or 11 are there; a hand was dealt and won in the pane
+C1	pass	index.html:616	bots use Monte Carlo equity with call and raise thresholds, a bluff rate and per-decision noise from config
+C2	pass	rules.js:112	real payouts: 3:2 naturals, dealer stands on 17, banker commission 5%, tie 8:1
+C3	pass	index.html:861	gin bot takes the upcard only when it lowers its deadwood, discards the card leaving the least deadwood, knocks at gin_bot_knock (10)
+C4	pass	index.html:475	busted stack sits you out with a Buy in button from the bankroll; Reload $1,000 shows when the bankroll is under $5 (index.html:922)
+C5	pass	index.html:928	no other stakes or progression; the bankroll is the only score

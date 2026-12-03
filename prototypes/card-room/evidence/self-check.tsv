@@ -1,0 +1,100 @@
+time	2026-12-02 18:25:56
+keep	lines	0	pinned	0
+briefword	chips	shown	evidence/play.png
+briefword	tags and pills	shown	evidence/play.png
+briefword	this one	shown	evidence/play.png
+briefword	a regular holdem	shown	evidence/play.png
+briefword	real card-room play	shown	evidence/play.png
+briefword	hand-drawn	unlisted	no shot at evidence/figures.png
+checklist	L1	unlisted	-	Look: flat dark slate room (#1c2630), charcoal oval table with a thin amber rail and a faint inner betting line; seats around the oval as dark discs with drawn initials, name and stack in plain text beneath; four-colour deck (spades charcoal, hearts red, diamonds blue, clubs green) with solid faces, big white rank and suit, small corner radii; solid chips with a white edge pattern, stacking in the pot; seat status (Fold, All-in, hand name at showdown) as plain text, never a tag; no gradients, bordered boxes, pills, squircles, all-caps subtitles, eyebrows or periods in titles. Gin uses the same oval with the bot across, stock and discard in the middle. Every figure drawn, no emoji, no plain circles.	
+checklist	L2	unlisted	-	References: references/holdem-table.png (the oval table, the seat ring, four-colour cards, the pot label in the middle, action results under each seat; not its "S" avatars or boxed tags).	
+checklist	L3	unlisted	-	View: 2D · Camera: static, the table filling the window	
+checklist	F1	unlisted	-	Lobby with four tables and one bankroll	
+checklist	F2	unlisted	-	No-limit Hold'em, 9 seats (you and 8 bots), $1/$2 blinds, $200 buy-in, rotating button, burn cards, minimum-raise rule, side pots, showdown naming each hand, best 5 of 7 *(inferred (strong))*	
+checklist	F3	unlisted	-	Blackjack: 6-deck shoe, dealer peeks on ace or ten, natural pays 3:2, dealer draws to 16 and stands on all 17s, split pairs, double on 10 or 11 (as Britannica), insurance on a dealer ace *(provisional: soft 17, insurance and the reshuffle are standard practice, not in Britannica)*	
+checklist	F4	unlisted	-	Baccarat (punto banco): 6 decks, naturals 8 or 9, player draws on 0–5 (the American rule), banker follows the standard tableau; Player 1:1, Banker 1:1 less 5%, Tie 8:1 *(provisional: tableau details and payouts not in Britannica)*	
+checklist	F5	unlisted	-	Gin Rummy against one bot, per Britannica: 10 cards each, upcard offered non-dealer then dealer, then stock; melds are runs or sets of 3+; faces 10, aces 1; knock with 10 or less deadwood; opponent lays off; undercut bonus 25; gin bonus 25 and can't be undercut; game to 100 with a 100 game bonus, 25 per box, shutout doubles; settled at 10¢ a point *(provisional: ace low only, hand void with 2 cards left in stock — standard practice, not in Britannica)*	
+checklist	F6	unlisted	-	Clickable chip tray ($1, $5, $25, $100, $500); cards and chips drawn in the page	
+checklist	F7	unlisted	-	Rules section for all four games: hand rankings, actions (call, raise, fold, check, all-in, hit, stand, double, split, knock), bet sizes and payouts, each rule marked Britannica or standard practice	
+checklist	F8	unlisted	-	Short pauses for dealing and bot moves; the pot slides to the winner	
+checklist	M1	unlisted	-	A lobby with four tables (Hold'em $1/$2 no-limit, Blackjack, Baccarat, Gin Rummy at 10¢ a point) and the $1,000 bankroll at the top.	
+checklist	M2	unlisted	-	Clicking Hold'em buys in for $200; blinds post, cards fly to 9 seats, bots fold or call after short pauses.	
+checklist	M3	unlisted	-	Your turn lights up: you click Call, the flop turns, you check, on the river you raise with the slider, a bot folds, and the pot slides to your stack.	
+checklist	M4	unlisted	-	Back in the lobby you sit at Blackjack, click two chips, deal, and double down on 11.	
+checklist	C1	unlisted	-	Hold'em bots play tight-aggressive with randomness: they raise good hands, bluff sometimes, fold weak ones.	
+checklist	C2	unlisted	-	Blackjack and Baccarat have their real house edge.	
+checklist	C3	unlisted	-	The Gin bot keeps its melds, discards high deadwood and knocks as soon as it can.	
+checklist	C4	unlisted	-	Busting a Hold'em stack means buying in again from the bankroll; a $0 bankroll offers "Reload $1,000".	
+checklist	C5	unlisted	-	Nothing else is at stake.	
+browser	HeadlessChrome/158.0.0.0
+console	play	6821	[ProtocolLaunch] handler constructed; wiring port events.
+scene	play	0	title
+scene	play	1	play
+digits	log	bold 14px "Segoe UI", Inter, system-ui, sans-serif	tabular	0
+digits	log	bold 16px "Segoe UI", Inter, system-ui, sans-serif	tabular	0
+digits	log	600 17px "Segoe UI", Inter, system-ui, sans-serif	proportional	2.955
+digits	log	15px "Segoe UI", Inter, system-ui, sans-serif	tabular	0
+digits	log	bold 29px "Segoe UI", Inter, system-ui, sans-serif	tabular	0
+digits	log	600 15px "Segoe UI", Inter, system-ui, sans-serif	proportional	2.607
+digits	log	17px "Segoe UI", Inter, system-ui, sans-serif	tabular	0
+digits	log	bold 18px "Segoe UI", Inter, system-ui, sans-serif	tabular	0
+measure	step-time	play	0.112	12.400	762
+lane	play	stop	12.7	409
+uncaught	play	0
+text	play	canvas	626,589,652,600	21.0	13.03	inside	You
+text	play	canvas	624,606,656,620	21.0	5.75	inside	$198
+text	play	canvas	618,624,662,638	21.0	5.75	inside	Call $2
+text	play	canvas	584,457,600,478	42.0	4.71	inside	9
+text	play	canvas	649,457,663,478	42.0	3.44	inside	5
+text	play	canvas	648,401,664,415	21.0	10.86	inside	$2
+text	play	canvas	326,533,351,544	21.0	3.35	inside	Dev
+text	play	canvas	322,550,354,564	21.0	5.75	inside	$200
+text	play	canvas	325,569,351,580	21.0	5.75	inside	Fold
+text	play	canvas	156,392,198,403	21.0	13.03	inside	Okoro
+text	play	canvas	161,409,193,423	21.0	5.75	inside	$192
+text	play	canvas	142,427,213,441	21.0	5.75	inside	Raise to $8
+text	play	canvas	405,333,422,347	21.0	10.86	inside	$8
+text	play	canvas	224,232,243,243	21.0	3.98	inside	Lin
+text	play	canvas	217,249,249,263	21.0	4.79	inside	$200
+text	play	canvas	220,268,246,279	21.0	4.79	inside	Fold
+text	play	canvas	463,127,495,138	21.0	2.79	inside	Abel
+text	play	canvas	463,144,495,158	21.0	4.79	inside	$200
+text	play	canvas	466,163,493,174	21.0	4.79	inside	Fold
+text	play	canvas	576,163,587,173	19.5	13.38	inside	D
+text	play	canvas	786,127,817,138	21.0	2.79	inside	Rosa
+text	play	canvas	785,144,817,158	21.0	4.79	inside	$199
+text	play	canvas	787,163,814,174	21.0	4.79	inside	Fold
+text	play	canvas	736,187,751,201	21.0	10.86	inside	$1
+text	play	canvas	1024,232,1069,243	21.0	3.98	inside	Tomas
+text	play	canvas	1031,249,1063,263	21.0	4.79	inside	$198
+text	play	canvas	1034,268,1060,279	21.0	4.79	inside	Fold
+text	play	canvas	872,245,888,259	21.0	10.86	inside	$2
+text	play	canvas	1090,392,1117,403	21.0	3.35	inside	Ines
+text	play	canvas	1087,409,1119,423	21.0	5.75	inside	$200
+text	play	canvas	1090,428,1116,439	21.0	5.75	inside	Fold
+text	play	canvas	927,533,956,544	21.0	3.35	inside	Yuki
+text	play	canvas	926,550,958,564	21.0	5.75	inside	$200
+text	play	canvas	929,569,956,580	21.0	5.75	inside	Fold
+text	play	canvas	40,609,78,623	21.0	5.75	inside	Chips
+text	play	canvas	58,662,64,673	22.5	11.90	inside	1
+text	play	canvas	121,662,130,673	22.5	5.16	inside	5
+text	play	canvas	181,662,199,673	22.5	4.07	inside	25
+text	play	canvas	241,662,268,673	22.5	16.56	inside	100
+text	play	canvas	304,662,332,673	22.5	2.96	inside	500
+text	play	canvas	902,591,928,602	21.0	8.31	inside	Min
+text	play	canvas	993,591,1035,605	21.0	8.31	inside	½ pot
+text	play	canvas	1104,591,1126,602	21.0	8.31	inside	Pot
+text	play	canvas	1195,591,1233,602	21.0	8.31	inside	All-in
+text	play	canvas	1225,622,1257,639	25.5	13.03	inside	$14
+text	play	canvas	912,673,944,686	24.0	8.31	inside	Fold
+text	play	canvas	1035,673,1087,688	24.0	8.31	inside	Call $6
+text	play	canvas	1151,672,1245,688	24.0	7.95	inside	Raise to $14
+text	play	canvas	25,16,72,33	24.0	6.31	inside	Lobby
+text	play	canvas	100,16,212,29	24.0	14.30	inside	Texas Hold'em
+text	play	canvas	1216,16,1257,29	24.0	6.31	inside	Rules
+text	play	canvas	1116,16,1191,29	24.0	6.31	inside	Sound on
+text	play	canvas	983,16,1084,31	24.0	6.31	inside	At table $198
+text	play	canvas	858,16,963,31	24.0	14.30	inside	Bankroll $800
+screen	play	drawn
+shot	play	prototypes/card-room/evidence/play.png
+responds	changed	364

@@ -1,0 +1,19 @@
+modeled after this (references/holdem-table.png)	oval charcoal table, amber rail, seat ring with name and stack under each seat, four-colour cards, pot label in the middle	evidence/play.png
+design the cards	four-colour card faces and backs drawn in code, suits drawn as paths	evidence/figures.png
+something that can be clicked, like chips	clickable chip tray of five drawn denominations on every table	evidence/play.png
+buttons to raise, hold, call, fold	Fold, Check/Call, Bet/Raise with slider and presets; Hit, Stand, Double, Split	evidence/play.png
+no tags and pills	seat status and results are plain text; buttons are flat rectangles with 4px corners	evidence/play.png
+no excessive italics	no italic text anywhere	evidence/play.png
+no over the top detailed UI	one top bar, the table, a chip tray and one row of buttons	evidence/play.png
+no containers with borders	no stroked boxes; only the table rail and the painted betting circle	evidence/play.png
+no eyebrows	no small labels above headings	evidence/play.png
+no squircles	cards and buttons use small radii	evidence/figures.png
+no all caps subtitles	sentence case throughout	evidence/play.png
+no gradient backgrounds	flat colour fills only	evidence/play.png
+no periods in titles	titles and headings end without a period	evidence/play.png
+chips	clickable chip tray of five drawn denominations; chips also stack on the felt for bets and the pot	evidence/play.png
+tags and pills	none: seat status and results are plain text	evidence/play.png
+this one	the oval table look of references/holdem-table.png	evidence/play.png
+a regular holdem	nine-seat no-limit table with blinds, button, burn cards, side pots and a showdown	evidence/play.png
+real card-room play	dealing order, pauses and table rules as at a casino	evidence/play.png
+hand-drawn	cards, suits, chips and seats drawn in code	evidence/figures.png

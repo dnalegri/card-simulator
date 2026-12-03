@@ -1,0 +1,1373 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: do the four tables feel like real card-room play, with correct rules and satisfying chips and cards? -->
+<!-- Date: 2026-12-02 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Room</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1c2630; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; font-family: "Segoe UI", Inter, system-ui, sans-serif; }
+  canvas#game { display: block; margin: 0 auto; touch-action: none; }
+  #rules { position: fixed; inset: 0; background: #1c2630; color: #e9edf1; overflow-y: auto; font-size: 16px; line-height: 1.55; }
+  #rules[hidden] { display: none; }
+  #rules .wrap { max-width: 780px; margin: 0 auto; padding: 24px 24px 80px; }
+  #rules .top { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; position: sticky; top: 0; background: #1c2630; padding: 14px 0 12px; }
+  #rules h1 { font-size: 26px; font-weight: 600; margin: 0 12px 0 0; }
+  #rules nav { display: flex; gap: 20px; flex-wrap: wrap; }
+  #rules nav button, #rules .close { background: none; border: 0; color: #93a0ad; font: inherit; cursor: pointer; padding: 2px 0; }
+  #rules nav button:hover, #rules .close:hover { color: #e9edf1; }
+  #rules nav button.on { color: #e9edf1; text-decoration: underline; text-underline-offset: 6px; text-decoration-color: #f2a33a; text-decoration-thickness: 2px; }
+  #rules .close { margin-left: auto; }
+  #rules h2 { font-size: 22px; font-weight: 600; margin: 30px 0 6px; }
+  #rules h3 { font-size: 17px; font-weight: 600; margin: 24px 0 4px; }
+  #rules p.src { color: #93a0ad; margin: 0 0 8px; }
+  #rules a { color: #f2a33a; }
+  #rules ul { padding-left: 20px; margin: 6px 0; }
+  #rules li { margin: 4px 0; }
+  #rules .rank { display: flex; align-items: center; gap: 16px; margin: 10px 0; }
+  #rules .rank canvas { flex: none; }
+  #rules .rank b { display: block; font-weight: 600; }
+  #rules .rank span { color: #b7c1cb; }
+  #rules dl { margin: 6px 0; }
+  #rules dt { font-weight: 600; margin-top: 8px; }
+  #rules dd { margin: 0 0 0 0; color: #b7c1cb; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="rules" hidden>
+  <div class="wrap">
+    <div class="top">
+      <h1>Rules</h1>
+      <nav id="rulesNav">
+        <button data-g="holdem">Texas Hold'em</button>
+        <button data-g="bj">Blackjack</button>
+        <button data-g="bac">Baccarat</button>
+        <button data-g="gin">Gin Rummy</button>
+      </nav>
+      <button class="close" id="rulesClose">Close</button>
+    </div>
+
+    <section data-g="holdem">
+      <h2>Texas Hold'em</h2>
+      <p class="src">Source: <a href="https://www.britannica.com/topic/Texas-holdem" target="_blank" rel="noopener">Britannica, Texas hold'em</a>, then standard casino practice where it is silent</p>
+      <h3>From Britannica</h3>
+      <ul>
+        <li>One 52-card deck. Aces are high, and also low in a 5-4-3-2-A straight</li>
+        <li>The seat to the dealer's left posts the small blind, half the minimum bet. The next seat posts the big blind, a full minimum bet</li>
+        <li>Everyone gets two hole cards face down. The player left of the big blind acts first: fold, call or raise</li>
+        <li>If nobody raises, the big blind may check or raise</li>
+        <li>Before each later round one card is burned. The flop (three community cards), the turn (the fourth) and the river (the fifth) each bring a round of betting. The first player still in, to the left of the dealer, acts first</li>
+        <li>At the showdown each player makes the best five-card hand from their two cards and the five on the board. The best hand wins. A hand ends early when everyone else folds</li>
+        <li>Table stakes: going all in commits every chip you have in front of you</li>
+      </ul>
+      <h3>Standard casino practice used here</h3>
+      <ul>
+        <li>No-limit: a bet or raise can be any size up to your whole stack. The smallest bet is the big blind, and a raise must be at least as large as the last bet or raise in that round</li>
+        <li>An all-in for less than a full raise does not let players who have already acted raise again: they may only call or fold</li>
+        <li>Side pots: a player who is all in can win only what they matched from each opponent. Chips beyond that form a side pot among the players who put them in</li>
+        <li>A tied pot is split evenly. An odd chip goes to the first winner left of the button</li>
+        <li>The dealer button moves one seat to the left after every hand</li>
+        <li>Blinds $1 and $2, buy-in $200 from your bankroll. Your stack goes back to the bankroll when you return to the lobby</li>
+      </ul>
+      <h3>Your actions</h3>
+      <dl>
+        <dt>Check</dt><dd>Pass the action without betting, when no bet faces you</dd>
+        <dt>Bet</dt><dd>Put the first chips in on a round</dd>
+        <dt>Call</dt><dd>Match the current bet</dd>
+        <dt>Raise</dt><dd>Increase the current bet; the amount shown is your total for the round</dd>
+        <dt>Fold</dt><dd>Give up your cards and anything you have put in</dd>
+        <dt>All-in</dt><dd>Put in every chip you have</dd>
+      </dl>
+      <p>Min, ½ pot, Pot and All-in set the raise; the slider and the chips in the tray adjust it. Keys: Space checks or calls, F folds, B bets or raises</p>
+      <h3>Hand rankings, best first</h3>
+      <div id="rankings"></div>
+    </section>
+
+    <section data-g="bj">
+      <h2>Blackjack</h2>
+      <p class="src">Source: <a href="https://www.britannica.com/topic/blackjack-card-game" target="_blank" rel="noopener">Britannica, blackjack</a>, then standard casino practice where it is silent</p>
+      <h3>From Britannica</h3>
+      <ul>
+        <li>Beat the dealer by getting closer to 21 without going over. All betting is against the dealer</li>
+        <li>Aces count 1 or 11, face cards 10, every other card its number. Suits do not matter</li>
+        <li>An ace and a ten or face card as your first two cards is a natural, or blackjack. It pays one and a half times your bet, unless the dealer also has one, which is a push</li>
+        <li>You get two cards; the dealer gets two, one up and one down</li>
+        <li>Hit to take another card, stand to stop. Going over 21 is a bust and loses</li>
+        <li>When the dealer shows an ace or a ten, the dealer checks for a natural first. A dealer natural wins every bet except a player natural, which pushes</li>
+        <li>The dealer draws on 16 or less until reaching 17 or more. A dealer who busts pays every hand still standing; otherwise the higher total wins and equal totals push</li>
+        <li>Split two cards of the same rank into two hands, each getting a second card</li>
+        <li>Double down on two cards totalling 10 or 11: double the bet and take exactly one more card</li>
+        <li>If every hand busts, the dealer wins without playing</li>
+      </ul>
+      <h3>Standard casino practice used here</h3>
+      <ul>
+        <li>Six decks in the shoe, reshuffled after about three quarters are dealt</li>
+        <li>The dealer stands on every 17, soft 17 included</li>
+        <li>Insurance when the dealer shows an ace: half your bet, paid 2 to 1 if the dealer has blackjack</li>
+        <li>Split aces get one card each. A 21 after a split is not a blackjack and pays 1 to 1. One split per hand, and you may double after splitting</li>
+        <li>Wins pay 1 to 1. Table limits $5 to $500</li>
+      </ul>
+      <p>Keys: Space deals, H hits, S stands, D doubles, P splits</p>
+    </section>
+
+    <section data-g="bac">
+      <h2>Baccarat</h2>
+      <p class="src">Source: <a href="https://www.britannica.com/topic/baccarat-card-game" target="_blank" rel="noopener">Britannica, baccarat</a> and <a href="https://www.britannica.com/topic/punto-banco" target="_blank" rel="noopener">punto banco</a>, then the standard casino tableau where they are silent</p>
+      <h3>From Britannica</h3>
+      <ul>
+        <li>Several decks are dealt from a shoe. In punto banco the house holds the bank</li>
+        <li>Each hand aims for a point of nine. Tens and face cards count 0, aces 1, every other card its number, and only the last digit counts: an 8 and a 5 make 3</li>
+        <li>Player and Banker get two cards each. An 8 or 9 is a natural and wins at once, unless the other hand has the same natural, which is a tie</li>
+        <li>Player stands on 6 or 7 and draws on 0 to 4. On exactly 5 it may do either, but in most American casinos it must draw, as here</li>
+        <li>Banker always draws on 0 to 2 and always stands on 7</li>
+      </ul>
+      <h3>The banker's tableau (standard casino practice)</h3>
+      <ul>
+        <li>If Player stood, Banker draws on 0 to 5 and stands on 6 or 7</li>
+        <li>If Player drew a third card, Banker on 3 draws unless that card is an 8; on 4 draws when it is 2 to 7; on 5 draws when it is 4 to 7; on 6 draws when it is 6 or 7</li>
+        <li>Bets: Player pays 1 to 1. Banker pays 1 to 1 less a 5% commission. Tie pays 8 to 1, and Player and Banker bets push on a tie</li>
+        <li>Six decks; the shoe is changed near its end. Limits $5 to $500 a spot</li>
+      </ul>
+      <p>Click a spot to put your chips there. Keys: Space deals</p>
+    </section>
+
+    <section data-g="gin">
+      <h2>Gin Rummy</h2>
+      <p class="src">Source: <a href="https://www.britannica.com/topic/gin-rummy" target="_blank" rel="noopener">Britannica, gin rummy</a>, then standard practice where it is silent</p>
+      <h3>From Britannica</h3>
+      <ul>
+        <li>Two players, one 52-card deck. Each gets 10 cards, dealt one at a time beginning with the non-dealer. The rest is the stock; its top card is turned up to start the discard pile</li>
+        <li>The non-dealer may take the upcard or refuse it; then the dealer has the same choice. If both refuse, the non-dealer draws the top of the stock</li>
+        <li>After that, each turn you take the top card of the discard pile or the stock, then discard one card face up</li>
+        <li>Melds are sets of three or four cards of one rank, or runs of three or more in sequence in one suit</li>
+        <li>Face cards count 10, aces 1, every other card its number</li>
+        <li>After drawing, if your unmatched cards (less one discard) total 10 or less you may knock: lay out your melds, put the deadwood aside and discard the 11th card. Melding all ten is gin</li>
+        <li>The opponent then lays off unmatched cards on the knocker's melds</li>
+        <li>If the knocker has less deadwood, the knocker wins the difference. If the opponent has the same or less, that is an undercut: the opponent wins the difference plus 25. Gin cannot be undercut and scores the opponent's deadwood plus 25</li>
+        <li>The first to 100 wins the game and gets 100 more. Each player then adds 25 for every hand won (a box). If the loser scored nothing, a shutout, the winner's total doubles</li>
+        <li>It is often played for a small amount a point</li>
+      </ul>
+      <h3>Standard practice used here</h3>
+      <ul>
+        <li>Aces are low only: A-2-3 is a run, Q-K-A is not</li>
+        <li>If the stock is down to two cards and nobody has knocked, the hand is void and dealt again</li>
+        <li>The deal alternates. The game is settled at 10¢ a point: the winner's total minus the loser's</li>
+        <li>Knock and Gin discard the card that leaves you the least deadwood. Your hand sorts itself, melds first, and shows your deadwood</li>
+      </ul>
+      <p>Click the stock or the discard pile to draw, then click a card to discard it. Keys: Space draws from the stock or passes, K knocks</p>
+    </section>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="rules.js"></script>
+<script>
+'use strict';
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds
+const W = 1280, H_ = 720;       // logical size
+const PIXEL = false;
+const FONT = '"Segoe UI", Inter, system-ui, sans-serif';
+const TITLE = 'Card Room';
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = [];
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H_);
+  const r = k * (devicePixelRatio || 1);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H_ * r);
+  canvas.style.width = Math.round(W * k) + 'px'; canvas.style.height = Math.round(H_ * k) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H_ * k) / 2)) + 'px';
+  ctx.setTransform(r, 0, 0, r, 0, 0);
+}
+addEventListener('resize', fit); fit();
+
+const COL = {
+  room: '#1c2630', rim: '#11161b', rail: '#f2a33a', felt: '#24507f', line: 'rgba(255,255,255,.28)', zone: 'rgba(8,20,36,.28)', zoneOn: 'rgba(8,20,36,.5)', zoneHi: 'rgba(8,20,36,.38)', print: '#a9c3e0',
+  text: '#e9edf1', muted: '#93a0ad', dim: '#6b7783', dimText: '#7f8b97', amber: '#f2a33a', win: '#8fd694', lose: '#e58b8b', btn: '#3a4550', btnHi: '#46525e',
+};
+const INK = ['#15181d', '#d6303a', '#2d6fd8', '#1f8f46']; // four-colour ink: spades, hearts, diamonds, clubs
+const CARD_FONT = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif'; // a heavy, slightly condensed index
+const CHIP = {
+  1: { base: '#dfe3e8', edge: '#3a6fc4', text: '#1c2630' },
+  5: { base: '#c63a3c', edge: '#f3efe8', text: '#fff' },
+  25: { base: '#2f8f4e', edge: '#f3efe8', text: '#fff' },
+  100: { base: '#1b1f24', edge: '#e9edf1', text: '#fff' },
+  500: { base: '#6e43a8', edge: '#f2c14e', text: '#fff' },
+};
+const DENOMS = [1, 5, 25, 100, 500];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => 1 - (1 - k) * (1 - k);
+const cents = n => Math.round(n * 100) / 100;
+const fmt = n => { n = cents(n); return (n < 0 ? '-$' : '$') + (Number.isInteger(n) ? Math.abs(n).toLocaleString('en-US') : Math.abs(n).toFixed(2)); };
+
+function text(s, x, y, size, c, align = 'center', weight = 400, g = ctx) {
+  g.fillStyle = c; g.font = `${weight} ${size}px ${FONT}`; g.textAlign = align;
+  g.textBaseline = 'middle'; g.fillText(s, x, y);
+}
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function ell(g, x, y, rx, ry) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); }
+
+// ---- Drawn figures: suits, cards, chips, seats ---------------------------------------------
+function heartPath(g) {
+  g.moveTo(0, 0.45);
+  g.bezierCurveTo(-0.1, 0.33, -0.5, 0.1, -0.5, -0.15);
+  g.bezierCurveTo(-0.5, -0.42, -0.15, -0.5, 0, -0.27);
+  g.bezierCurveTo(0.15, -0.5, 0.5, -0.42, 0.5, -0.15);
+  g.bezierCurveTo(0.5, 0.1, 0.1, 0.33, 0, 0.45);
+}
+/** A suit figure centred at cx, cy, sz tall. */
+function suit(g, s, cx, cy, sz, col) {
+  g.save(); g.translate(cx, cy); g.scale(sz, sz); g.fillStyle = col;
+  if (s === 1) { g.beginPath(); heartPath(g); g.fill(); }
+  else if (s === 2) { g.beginPath(); g.moveTo(0, -0.5); g.lineTo(0.36, 0); g.lineTo(0, 0.5); g.lineTo(-0.36, 0); g.closePath(); g.fill(); }
+  else if (s === 0) {
+    g.save(); g.translate(0, -0.06); g.scale(1, -0.92); g.beginPath(); heartPath(g); g.restore(); g.fill();
+  } else {
+    for (const [x, y] of [[0, -0.22], [-0.23, 0.07], [0.23, 0.07]]) { g.beginPath(); g.arc(x, y, 0.21, 0, Math.PI * 2); g.fill(); }
+  }
+  if (s === 0 || s === 3) { g.beginPath(); g.moveTo(0, 0.05); g.lineTo(-0.17, 0.5); g.lineTo(0.17, 0.5); g.closePath(); g.fill(); }
+  g.restore();
+}
+/** A card, top-left at x, y: a white face with a bold index in four-colour ink, or the back. */
+function drawCard(g, c, x, y, w, h, up, lift = 0) {
+  y -= lift; const r = Math.max(3, w * 0.08);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 6; g.shadowOffsetY = 2;
+  rr(g, x, y, w, h, r); g.fillStyle = up ? '#fbfaf7' : '#f3efe6'; g.fill(); g.restore();
+  rr(g, x + 0.5, y + 0.5, w - 1, h - 1, r); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.2)'; g.stroke(); // the card's own edge, so overlaps read
+  if (up) {
+    const ink = INK[c.s], lab = R.rankLabel(c.r), fs = Math.round(w * (lab.length > 1 ? 0.4 : 0.48));
+    const ix = x + w * 0.25; // the index column, the part a fanned card still shows
+    g.fillStyle = ink; g.font = `700 ${fs}px ${CARD_FONT}`; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText(lab, ix, y + h * 0.05);
+    suit(g, c.s, ix, y + h * 0.05 + fs * 1.02 + w * 0.12, w * 0.24, ink);
+    if (w >= 44) suit(g, c.s, x + w * 0.64, y + h * 0.68, w * 0.5, ink);
+  } else {
+    g.save(); rr(g, x + w * 0.09, y + h * 0.065, w * 0.82, h * 0.87, Math.max(2, w * 0.05)); g.fillStyle = '#7c2733'; g.fill(); g.clip();
+    g.strokeStyle = '#a03a48'; g.lineWidth = 1.3; g.beginPath();
+    for (let k = -h; k < w + h; k += 7) { g.moveTo(x + k, y); g.lineTo(x + k + h, y + h); g.moveTo(x + k + h, y); g.lineTo(x + k, y + h); }
+    g.stroke(); g.restore();
+  }
+}
+/** A chip seen from above, the clickable kind. */
+function drawChip(g, x, y, r, v, lift = 0) {
+  const c = CHIP[v]; y -= lift;
+  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 6; g.shadowOffsetY = 3;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c.base; g.fill(); g.restore();
+  g.strokeStyle = c.edge; g.lineWidth = r * 0.26;
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + 0.2; g.beginPath(); g.arc(x, y, r * 0.86, a, a + 0.38); g.stroke(); }
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.setLineDash([3, 3]);
+  g.beginPath(); g.arc(x, y, r * 0.6, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+  text(String(v), x, y + 1, Math.round(r * 0.62), c.text, 'center', 700, g);
+}
+/** Chips stacked on the felt for an amount, base at x, y; label to the right when asked. */
+function drawStack(g, x, y, amount, label = true, labelCol = COL.text) {
+  let left = Math.round(amount); const cols = [];
+  for (const d of [500, 100, 25, 5, 1]) { const n = Math.floor(left / d); left -= n * d; if (n) cols.push([d, Math.min(n, 8)]); }
+  const shown = cols.slice(0, 3), cw = 24, x0 = x - (shown.length - 1) * cw / 2;
+  shown.forEach(([d, n], ci) => {
+    const cx = x0 + ci * cw, c = CHIP[d];
+    for (let k = 0; k < n; k++) {
+      const cy = y - k * 4;
+      ell(g, cx, cy + 3, 10.5, 4.6); g.fillStyle = 'rgba(0,0,0,.55)'; g.fill();
+      ell(g, cx, cy, 10.5, 4.6); g.fillStyle = c.base; g.fill();
+      g.setLineDash([3, 3.2]); g.strokeStyle = c.edge; g.lineWidth = 1.8; ell(g, cx, cy, 8, 3.3); g.stroke(); g.setLineDash([]);
+    }
+  });
+  if (label && amount > 0) text(fmt(amount), x + (shown.length * cw) / 2 + 8, y - 4, 15, labelCol, 'left', 600, g);
+}
+/** A seat: a dark disc with a drawn bust in the player's colour. */
+function drawAvatar(g, x, y, r, hue, ring, dim) {
+  g.save(); g.globalAlpha = dim ? 0.45 : 1;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = '#26303a'; g.fill();
+  g.save(); g.clip();
+  const skin = `hsl(${hue},28%,58%)`;
+  ell(g, x, y + r * 0.86, r * 0.72, r * 0.55); g.fillStyle = `hsl(${hue},22%,40%)`; g.fill();
+  g.beginPath(); g.arc(x, y - r * 0.14, r * 0.34, 0, Math.PI * 2); g.fillStyle = skin; g.fill();
+  g.restore();
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.lineWidth = ring ? 3 : 2; g.strokeStyle = ring || '#3b4652'; g.stroke();
+  g.restore();
+}
+function drawDealerButton(g, x, y) {
+  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
+  g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fillStyle = '#f3efe8'; g.fill(); g.restore();
+  text('D', x, y + 1, 14, '#1c2630', 'center', 800, g);
+}
+/** A racetrack (stadium) shape around cx, cy, grown outward by grow. */
+function stadium(g, cx, cy, rx, ry, grow) { const w = rx + grow, h = ry + grow; g.beginPath(); g.roundRect(cx - w, cy - h, 2 * w, 2 * h, h); }
+/**
+ * The table, outside in: its shadow on the floor, a padded rail with stitching, the amber
+ * racetrack line, a wooden lip, the felt, and the printed betting line. Flat fills only.
+ */
+function drawTable(g, cx, cy, rx, ry, s = 1) {
+  g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 36 * s; g.shadowOffsetY = 14 * s;
+  stadium(g, cx, cy, rx, ry, 48 * s); g.fillStyle = '#0f1419'; g.fill(); g.restore();
+  stadium(g, cx, cy, rx, ry, 40 * s); g.fillStyle = '#171e25'; g.fill();
+  stadium(g, cx, cy, rx, ry, 31 * s); g.setLineDash([5 * s, 5 * s]); g.lineWidth = 1.3 * s; g.strokeStyle = '#2e3843'; g.stroke(); g.setLineDash([]);
+  stadium(g, cx, cy, rx, ry, 18 * s); g.lineWidth = 5 * s; g.strokeStyle = COL.rail; g.stroke();
+  stadium(g, cx, cy, rx, ry, 10 * s); g.fillStyle = '#3a2a1e'; g.fill();
+  stadium(g, cx, cy, rx, ry, 5 * s); g.fillStyle = '#2a1e15'; g.fill();
+  stadium(g, cx, cy, rx, ry, 0); g.fillStyle = COL.felt; g.fill();
+  stadium(g, cx, cy, rx, ry, -62 * s); g.lineWidth = 2 * s; g.strokeStyle = 'rgba(255,255,255,.16)'; g.stroke();
+}
+/** Words printed on the felt, as a real table carries its game and stakes. */
+function feltPrint(s, y, size = 15) { text(s, TX, y, size, COL.print, 'center', 600); }
+/** The dealer's chip rack: tubes of chips seen from above. */
+function drawRack(g, cx, y) {
+  const cols = [500, 100, 100, 25, 25, 5, 5, 1];
+  rr(g, cx - 112, y, 224, 30, 4); g.fillStyle = '#0d1216'; g.fill();
+  cols.forEach((d, i) => {
+    const x = cx - 106 + i * 27.2, c = CHIP[d];
+    rr(g, x, y + 4, 23, 22, 3); g.fillStyle = c.base; g.fill();
+    g.strokeStyle = c.edge; g.lineWidth = 1;
+    g.beginPath(); for (let k = 7; k < 26; k += 4) { g.moveTo(x + 2, y + k); g.lineTo(x + 21, y + k); } g.stroke();
+  });
+}
+/** The card shoe, a card showing at its mouth. */
+function drawShoe(g, x, y) {
+  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+  rr(g, x - 40, y - 28, 80, 56, 6); g.fillStyle = '#0d1216'; g.fill(); g.restore();
+  rr(g, x - 32, y - 20, 64, 40, 4); g.fillStyle = '#1b232b'; g.fill();
+  g.save(); g.translate(x - 6, y + 2); g.rotate(-0.35); drawCard(g, null, -15, -21, 30, 42, false); g.restore();
+}
+const TX = 640, TY = 316, TRX = 430, TRY = 200; // the table on every game screen
+const SHOE = { x: 640, y: 150 }; // where cards fly from: the dealer's spot, or the shoe
+
+// ---- UI: buttons and hit areas, rebuilt every draw, used by the next step ------------------
+let ui = [], uiFresh = false;
+const mouse = { x: -1, y: -1 };
+const clicks = [];
+const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+const hover = b => inside(b, mouse.x, mouse.y);
+function hot(x, y, w, h, fn, opt = {}) { const b = { x, y, w, h, fn, enabled: opt.enabled !== false, key: opt.key }; ui.push(b); return b; }
+function button(label, x, y, w, h, fn, opt = {}) {
+  const b = hot(x, y, w, h, fn, opt);
+  const primary = opt.kind === 'primary';
+  ctx.save(); ctx.globalAlpha = b.enabled ? 1 : 0.35;
+  rr(ctx, x, y, w, h, 4);
+  ctx.fillStyle = primary ? (b.enabled && hover(b) ? '#f6b65a' : COL.amber) : (b.enabled && hover(b) ? COL.btnHi : COL.btn);
+  ctx.fill();
+  text(label, x + w / 2, y + h / 2 + 1, opt.size || 17, primary ? '#1b1f24' : COL.text, 'center', 600);
+  ctx.restore();
+  return b;
+}
+function textButton(label, x, y, size, fn, align = 'left', opt = {}) {
+  ctx.font = `600 ${size}px ${FONT}`; const w = ctx.measureText(label).width;
+  const bx = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+  const b = hot(bx - 6, y - size * 0.8, w + 12, size * 1.6, fn, opt);
+  text(label, x, y, size, !b.enabled ? COL.dim : hover(b) ? COL.text : COL.muted, align, 600);
+  return b;
+}
+function chipTray(onChip, can) {
+  text('Chips', 40, 616, 15, COL.muted, 'left', 600);
+  DENOMS.forEach((v, i) => {
+    const x = 62 + i * 64, y = 668, ok = can(v);
+    const b = hot(x - 27, y - 27, 54, 54, () => { onChip(v); }, { enabled: ok });
+    ctx.save(); ctx.globalAlpha = ok ? 1 : 0.35; drawChip(ctx, x, y, 26, v, ok && hover(b) ? 4 : 0); ctx.restore();
+  });
+}
+
+// ---- Input ------------------------------------------------------------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+function toLogical(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H_ / r.height]; }
+let dragging = null;
+canvas.addEventListener('pointerdown', e => {
+  startAudio(); const [x, y] = toLogical(e); mouse.x = x; mouse.y = y;
+  if (slider && inside(slider, x, y)) { dragging = slider; dragging.set(x); return; }
+  clicks.push([x, y]);
+});
+addEventListener('pointermove', e => { const [x, y] = toLogical(e); mouse.x = x; mouse.y = y; if (dragging) dragging.set(x); });
+addEventListener('pointerup', () => { dragging = null; });
+addEventListener('blur', () => down.clear());
+
+// ---- Audio ------------------------------------------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out };
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted));
+function tone(freq, dur, type = 'square', vol = 0.3) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  card() { tone(1500, 0.03, 'triangle', 0.08); },
+  chip() { tone(2600, 0.04, 'square', 0.04); tone(3300, 0.03, 'triangle', 0.04); },
+  fold() { tone(260, 0.06, 'sine', 0.06); },
+  win() { tone(660, 0.14, 'sine', 0.12); tone(990, 0.2, 'sine', 0.08); },
+};
+
+// ---- Timing: every table waits on the fixed step, never the real clock ----------------------
+function later(T, sec, fn) { T.timers.push({ t: sec, fn }); }
+function runTimers(T, dt) {
+  for (const tm of T.timers.slice()) { tm.t -= dt; if (tm.t <= 0) { T.timers.splice(T.timers.indexOf(tm), 1); tm.fn(); } }
+}
+function dealt(c, delay = 0) { c.at = state.t + delay; return c; }
+function cardXY(c, x, y) { // where a flying card is now, from the shoe to x, y
+  const k = ease(clamp((state.t - (c.at || 0)) / tune.card_fly, 0, 1));
+  return [lerp(SHOE.x, x, k), lerp(SHOE.y, y, k)];
+}
+const visible = c => state.t >= (c.at || 0);
+
+// ---- State ------------------------------------------------------------------------------
+let scene, state, H, B, C, G, slider = null;
+const NAMES = ['Marta', 'Dev', 'Okoro', 'Lin', 'Abel', 'Rosa', 'Tomas', 'Ines', 'Yuki', 'Femi', 'Sanne', 'Pavel', 'Noor', 'Bruno', 'Ada', 'Kofi', 'Lena', 'Ravi'];
+let nameIx = 0;
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  nameIx = 0;
+  state = { t: 0, bank: tune.bankroll, table: null, rulesFor: 'holdem', gained: '' };
+  H = newHoldem(); B = newBJ(); C = newBac(); G = newGin();
+  Object.assign(state, { H, B, C, G });
+}
+const TABLES = {
+  holdem: { name: "Texas Hold'em", blurb: 'Eight rivals, blinds and side pots', line: () => `${fmt(tune.small_blind)}/${fmt(tune.big_blind)} no-limit · 9 seats · ${fmt(tune.buy_in)} buy-in` },
+  bj: { name: 'Blackjack', blurb: 'Get closer to 21 than the dealer', line: () => `${fmt(tune.bj_min)} to ${fmt(tune.bj_max)} · ${tune.bj_decks} decks · pays 3 to 2` },
+  bac: { name: 'Baccarat', blurb: 'Back Player, Banker or a Tie', line: () => `${fmt(tune.bac_min)} to ${fmt(tune.bac_max)} · punto banco` },
+  gin: { name: 'Gin Rummy', blurb: 'Head to head, first to 100 points', line: () => `${Math.round(tune.gin_point * 100)}¢ a point · game to ${tune.gin_target}` },
+};
+function sit(id) {
+  state.table = id; scene = 'play'; slider = null;
+  if (id === 'holdem') holdemSit();
+  if (id === 'gin' && G.phase === 'idle') ginNewGame();
+  events.push('sit ' + id);
+}
+function leave() {
+  if (state.table === 'holdem') holdemLeave();
+  state.table = null; scene = 'title'; slider = null;
+}
+const canLeave = () => state.table !== 'bj' && state.table !== 'bac' ? true
+  : state.table === 'bj' ? (B.phase === 'bet' || B.phase === 'done') : (C.phase === 'bet' || C.phase === 'done');
+
+// =========================================================================================
+// Texas Hold'em
+// =========================================================================================
+function seatObj(name, stack, bot) {
+  return { name, stack, bot, hue: Math.floor(rng() * 360), tight: (rng() - 0.5) * 0.06, cards: [], bet: 0, contrib: 0,
+    inHand: false, folded: false, allIn: false, acted: false, capped: false, last: '', shown: '', won: 0, out: false };
+}
+const newBot = () => seatObj(NAMES[1 + (nameIx++ % (NAMES.length - 1))], tune.buy_in, true);
+function newHoldem() {
+  const seats = [seatObj('You', 0, false)];
+  seats[0].out = true; seats[0].hue = 34;
+  for (let i = 1; i < 9; i++) seats.push(newBot());
+  return { timers: [], seats, button: Math.floor(rng() * 9), board: [], deck: [], street: 'idle', cur: -1,
+    currentBet: 0, minRaise: 0, msg: '', raiseTo: 0, slides: [], handNo: 0 };
+}
+const seatAng = i => (90 + i * 40) * Math.PI / 180;
+const seatXY = i => [TX + 470 * Math.cos(seatAng(i)), TY + 238 * Math.sin(seatAng(i))];
+const toward = (i, t) => { const [x, y] = seatXY(i); return [TX + (x - TX) * t, TY + (y - TY) * t]; };
+const live = s => s.inHand && !s.folded;
+const canAct = s => s.inHand && !s.folded && !s.allIn;
+const betting = () => ['preflop', 'flop', 'turn', 'river'].includes(H.street);
+const potAll = () => H.seats.reduce((t, s) => t + s.contrib, 0);
+const who = i => (i === 0 ? 'You' : H.seats[i].name);
+function nextIn(i) { for (let k = 1; k <= 9; k++) { const j = (i + k) % 9; if (H.seats[j].inHand) return j; } return i; }
+
+function holdemSit() {
+  const me = H.seats[0];
+  if (me.stack <= 0) holdemBuyIn();
+  if (H.street === 'idle') startHand();
+}
+function holdemBuyIn() {
+  const me = H.seats[0], amt = Math.min(tune.buy_in, Math.floor(state.bank));
+  if (amt < tune.big_blind) return;
+  state.bank -= amt; me.stack += amt; me.out = false; sfx.chip();
+}
+function holdemLeave() {
+  const me = H.seats[0];
+  if (me.inHand && !me.folded && H.street !== 'done') {
+    if (H.cur === 0) act(0, 'fold');
+    else { me.folded = true; me.last = 'Fold'; if (H.seats.filter(live).length === 1 && betting()) winByFold(); }
+  }
+  state.bank += me.stack; me.stack = 0; me.out = true;
+}
+function put(s, a) { a = Math.min(a, s.stack); s.stack -= a; s.bet += a; s.contrib += a; if (s.stack === 0) s.allIn = true; if (a > 0) sfx.chip(); }
+function startHand() {
+  H.handNo++;
+  H.seats.forEach((s, i) => { if (i > 0 && s.stack < tune.big_blind) H.seats[i] = newBot(); }); // a seat never stays empty
+  const me = H.seats[0]; if (me.stack <= 0) me.out = true;
+  H.seats.forEach(s => Object.assign(s, { cards: [], bet: 0, contrib: 0, folded: false, allIn: false, acted: false, capped: false,
+    last: '', shown: '', won: 0, best: null, inHand: !s.out && s.stack > 0 }));
+  // shortcut: a full table never plays heads-up, so the heads-up blind order is not built; add it if seats can stay empty
+  H.board = []; H.msg = ''; H.slides = [];
+  H.deck = R.shuffle(R.deck(1), rng);
+  H.button = nextIn(H.button);
+  const sb = nextIn(H.button), bb = nextIn(sb);
+  put(H.seats[sb], tune.small_blind); H.seats[sb].last = 'Small blind';
+  put(H.seats[bb], tune.big_blind); H.seats[bb].last = 'Big blind';
+  H.currentBet = tune.big_blind; H.minRaise = tune.big_blind;
+  H.street = 'deal';
+  let k = 0;
+  const first = sb;
+  for (let round = 0; round < 2; round++) {
+    let i = first;
+    do { const s = H.seats[i]; s.cards.push(dealt(H.deck.pop(), tune.deal_gap * k)); later(H, tune.deal_gap * k, sfx.card); k++; i = nextIn(i); } while (i !== first);
+  }
+  later(H, tune.deal_gap * k + tune.card_fly, () => { H.street = 'preflop'; proceed(bb); });
+}
+function needsAct(s) { return canAct(s) && (!s.acted || s.bet < H.currentBet); }
+function proceed(from) {
+  if (H.seats.filter(live).length === 1) return winByFold();
+  for (let k = 1; k <= 9; k++) { const i = (from + k) % 9; if (needsAct(H.seats[i])) return turn(i); }
+  endStreet();
+}
+function turn(i) {
+  H.cur = i;
+  if (H.seats[i].bot) {
+    const me = H.seats[0];
+    later(H, live(me) ? tune.bot_think : tune.bot_think_folded, () => botAct(i));
+  } else { H.raiseTo = minRaiseTo(H.seats[0]); events.push('your turn'); }
+}
+const minRaiseTo = s => Math.min(H.currentBet + H.minRaise, s.bet + s.stack);
+/** One action by seat i: fold, check, call, or raise to a total for this round. */
+function act(i, type, to) {
+  const s = H.seats[i]; H.cur = -1;
+  if (type === 'fold') { s.folded = true; s.last = 'Fold'; sfx.fold(); }
+  else if (type === 'check') s.last = 'Check';
+  else if (type === 'call') { const a = Math.min(H.currentBet - s.bet, s.stack); put(s, a); s.last = s.allIn ? 'All-in' : `Call ${fmt(a)}`; }
+  else {
+    to = Math.min(to, s.bet + s.stack);
+    const prev = H.currentBet, inc = to - prev;
+    put(s, to - s.bet);
+    if (inc >= H.minRaise) { H.minRaise = inc; H.seats.forEach(o => { if (o !== s) { o.acted = false; o.capped = false; } }); }
+    else H.seats.forEach(o => { if (o !== s && canAct(o)) { if (o.acted) o.capped = true; o.acted = false; } }); // short all-in: no reopening
+    H.currentBet = Math.max(prev, to);
+    s.last = s.allIn ? 'All-in' : prev === 0 ? `Bet ${fmt(to)}` : `Raise to ${fmt(to)}`;
+  }
+  s.acted = true;
+  proceed(i);
+}
+function endStreet() {
+  H.cur = -1;
+  H.seats.forEach(s => { s.bet = 0; s.acted = false; s.capped = false; if (s.last !== 'Fold' && s.last !== 'All-in') s.last = ''; });
+  H.currentBet = 0; H.minRaise = tune.big_blind;
+  const next = { preflop: 'flop', flop: 'turn', turn: 'river', river: 'showdown' }[H.street];
+  H.street = 'between';
+  if (next === 'showdown') return later(H, tune.street_pause, showdown);
+  later(H, tune.street_pause, () => {
+    H.deck.pop(); // burn
+    const n = next === 'flop' ? 3 : 1;
+    for (let k = 0; k < n; k++) { H.board.push(dealt(H.deck.pop(), k * tune.deal_gap)); later(H, k * tune.deal_gap, sfx.card); }
+    H.street = next;
+    const actors = H.seats.filter(canAct).length;
+    later(H, n * tune.deal_gap + tune.card_fly, () => (actors <= 1 ? endStreet() : proceed(H.button)));
+  });
+}
+function award(won) {
+  won.forEach((amt, i) => {
+    if (!amt) return;
+    H.seats[i].stack += amt; H.seats[i].won = amt;
+    H.slides.push({ i, amount: amt, at: state.t });
+  });
+  H.seats.forEach(s => { s.contrib = 0; s.bet = 0; });
+  if (won[0] > 0) sfx.win();
+  H.street = 'done'; H.cur = -1;
+  later(H, tune.next_hand, startHand);
+}
+function winByFold() {
+  const w = H.seats.findIndex(live), total = potAll(), won = new Array(9).fill(0);
+  won[w] = total;
+  H.msg = `${who(w)} ${w === 0 ? 'win' : 'wins'} ${fmt(total)}`;
+  award(won);
+}
+function showdown() {
+  H.street = 'showdown';
+  const lv = H.seats.map(live);
+  const vals = H.seats.map((s, i) => (lv[i] ? R.best(s.cards.concat(H.board)) : null));
+  H.seats.forEach((s, i) => { if (lv[i]) { s.shown = R.handName(vals[i].v); s.best = vals[i].cards; } });
+  const pots = R.pots(H.seats.map(s => s.contrib), lv);
+  const won = new Array(9).fill(0);
+  const fromButton = i => (i - H.button - 1 + 9) % 9;
+  for (const p of pots) {
+    const top = Math.max(...p.eligible.map(i => vals[i].v));
+    const ws = p.eligible.filter(i => vals[i].v === top).sort((a, b) => fromButton(a) - fromButton(b));
+    const share = Math.floor(p.amount / ws.length), odd = p.amount - share * ws.length;
+    ws.forEach((i, k) => { won[i] += share + (k < odd ? 1 : 0); });
+  }
+  const withA = n => (/^(pair|straight|flush|full|royal)/.test(n) ? 'a ' : '') + n;
+  H.msg = won.map((a, i) => (a ? `${who(i)} ${i === 0 ? 'win' : 'wins'} ${fmt(a)} with ${withA(H.seats[i].shown.toLowerCase())}` : '')).filter(Boolean).join(' · ');
+  award(won);
+}
+// ---- Hold'em bots: Monte Carlo equity, tight-aggressive with noise --------------------------
+const FULL = R.deck(1);
+function equity(hole, board, nOpp) {
+  const seen = new Set(hole.concat(board).map(c => c.r * 4 + c.s));
+  const rest = FULL.filter(c => !seen.has(c.r * 4 + c.s));
+  const need = 5 - board.length, n = tune.bot_samples, m = need + 2 * nOpp;
+  let win = 0;
+  for (let k = 0; k < n; k++) {
+    for (let a = 0; a < m; a++) { const b = a + Math.floor(rng() * (rest.length - a)); const t = rest[a]; rest[a] = rest[b]; rest[b] = t; }
+    const bd = board.concat(rest.slice(0, need));
+    const me = R.best(hole.concat(bd)).v;
+    let res = 1;
+    for (let o = 0; o < nOpp; o++) {
+      const ov = R.best([rest[need + 2 * o], rest[need + 2 * o + 1]].concat(bd)).v;
+      if (ov > me) { res = 0; break; }
+      if (ov === me) res = 0.5;
+    }
+    win += res;
+  }
+  return win / n;
+}
+function botAct(i) {
+  if (H.cur !== i || !betting()) return;
+  const s = H.seats[i], toCall = H.currentBet - s.bet, pot = potAll();
+  const nLive = H.seats.filter(live).length, pre = H.street === 'preflop', bb = tune.big_blind;
+  const nOpp = pre ? 1 : Math.min(nLive - 1, 3);
+  const eq = equity(s.cards, H.board, nOpp);
+  const j = (rng() - 0.5) * 2 * tune.bot_jitter + s.tight;
+  const minTo = minRaiseTo(s), maxTo = s.bet + s.stack;
+  const canRaise = !s.capped && s.stack > toCall;
+  let strong, ok;
+  if (pre) {
+    strong = eq > tune.bot_raise + j;
+    ok = eq > tune.bot_call + j + (H.currentBet > bb ? tune.bot_vs_raise : 0);
+  } else {
+    const f = 1 / (nOpp + 1);
+    strong = eq > f + (1 - f) * 0.5 + j;
+    ok = eq > toCall / (pot + toCall) + 0.04 + j;
+  }
+  const size = to => { to = clamp(Math.round(to), minTo, maxTo); return to > s.bet + s.stack * 0.6 ? maxTo : to; };
+  const raiseTo = () => (pre ? (H.currentBet <= bb ? tune.open_raise * bb + bb * H.seats.filter(o => o.bet === bb && o.acted).length : H.currentBet * 3)
+    : H.currentBet === 0 ? pot * (0.5 + rng() * 0.25) : H.currentBet * 2.5 + pot * 0.25);
+  if (toCall === 0) {
+    if (canRaise && (strong || (!pre && rng() < tune.bot_bluff))) act(i, 'raise', size(raiseTo()));
+    else act(i, 'check');
+  } else if (strong && canRaise && rng() < 0.75) act(i, 'raise', size(raiseTo()));
+  else if (ok || strong) act(i, 'call');
+  else act(i, 'fold');
+}
+
+// =========================================================================================
+// Blackjack
+// =========================================================================================
+function newBJ() { return { timers: [], shoe: [], cut: 0, bet: 0, last: 0, hands: [], dealer: [], active: 0, phase: 'bet', ins: 0, msg: 'Click chips to bet, then Deal' }; }
+function bjGive(arr, down = false, delay = 0) { const c = dealt(B.shoe.pop(), delay); c.down = down; arr.push(c); later(B, delay, sfx.card); return c; }
+function bjClearTable() { B.hands = []; B.dealer = []; B.phase = 'bet'; B.ins = 0; B.msg = 'Click chips to bet, then Deal'; }
+function bjChip(v) {
+  if (B.phase === 'done') bjClearTable();
+  if (B.phase !== 'bet' || state.bank < v || B.bet + v > tune.bj_max) return;
+  state.bank -= v; B.bet += v; sfx.chip();
+}
+function bjClear() { if (B.phase !== 'bet') return; state.bank += B.bet; B.bet = 0; }
+function bjRebet() {
+  if (B.phase === 'done') bjClearTable();
+  if (B.bet === 0 && B.last && state.bank >= B.last) { state.bank -= B.last; B.bet = B.last; sfx.chip(); }
+  bjDeal();
+}
+function bjDeal() {
+  if (B.phase === 'done') return bjRebet();
+  if (B.phase !== 'bet') return;
+  if (B.bet < tune.bj_min) { B.msg = `The table minimum is ${fmt(tune.bj_min)}`; return; }
+  if (B.shoe.length <= B.cut) { B.shoe = R.shuffle(R.deck(tune.bj_decks), rng); B.cut = Math.floor(B.shoe.length * (1 - tune.bj_penetration)); }
+  B.last = B.bet;
+  const h = { cards: [], bet: B.bet, done: false, res: '', paid: 0 };
+  B.hands = [h]; B.bet = 0; B.dealer = []; B.phase = 'dealing'; B.active = 0; B.ins = 0; B.msg = '';
+  const g = tune.deal_gap * 1.8;
+  bjGive(h.cards, false, 0); bjGive(B.dealer, false, g); bjGive(h.cards, false, 2 * g); bjGive(B.dealer, true, 3 * g);
+  later(B, 3 * g + tune.card_fly + 0.1, bjAfterDeal);
+}
+function bjAfterDeal() {
+  const up = B.dealer[0], h = B.hands[0];
+  if (up.r === 14 && state.bank >= h.bet / 2) { B.phase = 'insurance'; B.msg = 'Dealer shows an ace. Insurance?'; return; }
+  bjPeek();
+}
+function bjInsure(take) {
+  if (B.phase !== 'insurance') return;
+  if (take) { B.ins = B.hands[0].bet / 2; state.bank -= B.ins; sfx.chip(); }
+  bjPeek();
+}
+function bjPay(h, mult, res) { const amt = h.bet * mult; state.bank += amt; h.paid = amt - h.bet; h.res = res; }
+function bjPeek() {
+  const up = B.dealer[0], h = B.hands[0], dealerBJ = R.isNatural(B.dealer);
+  if ((up.r === 14 || up.r >= 10) && dealerBJ) {
+    B.dealer[1].down = false;
+    let m = 'Dealer has blackjack';
+    if (B.ins) { state.bank += B.ins * 3; m += `. Insurance pays ${fmt(B.ins * 2)}`; }
+    if (R.isNatural(h.cards)) bjPay(h, 1, 'Push'); else { h.paid = -h.bet; h.res = 'Lose'; }
+    B.msg = m; B.phase = 'done'; return;
+  }
+  let m = '';
+  if (B.ins) { m = 'No dealer blackjack. Insurance lost. '; B.ins = 0; }
+  if (R.isNatural(h.cards)) {
+    B.dealer[1].down = false; bjPay(h, 1 + tune.bj_natural_pays, 'Blackjack'); sfx.win();
+    B.msg = m + 'Blackjack pays 3 to 2'; B.phase = 'done'; return;
+  }
+  B.msg = m; B.phase = 'play'; B.active = 0;
+}
+const bjCur = () => B.hands[B.active];
+const bjT = h => R.bjTotal(h.cards).total;
+const bjCanDouble = () => { const h = bjCur(); return B.phase === 'play' && h.cards.length === 2 && [10, 11].includes(bjT(h)) && state.bank >= h.bet && (!h.split || tune.bj_double_after_split); };
+const bjCanSplit = () => { const h = bjCur(); return B.phase === 'play' && B.hands.length === 1 && h.cards.length === 2 && h.cards[0].r === h.cards[1].r && state.bank >= h.bet; };
+function bjHit() {
+  if (B.phase !== 'play') return;
+  const h = bjCur(); bjGive(h.cards);
+  const t = bjT(h);
+  if (t > 21) { h.res = 'Bust'; h.paid = -h.bet; h.done = true; B.phase = 'wait'; later(B, tune.card_fly + 0.3, bjNext); }
+  else if (t === 21) { h.done = true; B.phase = 'wait'; later(B, tune.card_fly + 0.3, bjNext); }
+}
+function bjStand() { if (B.phase !== 'play') return; bjCur().done = true; bjNext(); }
+function bjDouble() {
+  if (!bjCanDouble()) return;
+  const h = bjCur(); state.bank -= h.bet; h.bet *= 2; h.doubled = true; sfx.chip();
+  bjGive(h.cards); h.done = true;
+  if (bjT(h) > 21) { h.res = 'Bust'; h.paid = -h.bet; }
+  B.phase = 'wait'; later(B, tune.card_fly + 0.4, bjNext);
+}
+function bjSplit() {
+  if (!bjCanSplit()) return;
+  const h = bjCur(), [a, b] = h.cards; state.bank -= h.bet; sfx.chip();
+  const aces = a.r === 14;
+  B.hands = [{ cards: [a], bet: h.bet, split: true, res: '', paid: 0 }, { cards: [b], bet: h.bet, split: true, res: '', paid: 0 }];
+  bjGive(B.hands[0].cards, false, 0.1); bjGive(B.hands[1].cards, false, 0.1 + tune.deal_gap * 2);
+  B.active = 0; B.phase = 'wait';
+  later(B, 0.2 + tune.deal_gap * 2 + tune.card_fly, () => {
+    if (aces) { B.hands.forEach(x => { x.done = true; }); B.msg = 'Split aces take one card each'; B.active = 1; bjNext(); return; }
+    B.phase = 'play'; if (bjT(B.hands[0]) === 21) { B.hands[0].done = true; bjNext(); }
+  });
+}
+function bjNext() {
+  while (B.active < B.hands.length && B.hands[B.active].done) B.active++;
+  if (B.active < B.hands.length) {
+    B.phase = 'play';
+    if (bjT(bjCur()) === 21) { bjCur().done = true; return bjNext(); }
+    return;
+  }
+  B.active = B.hands.length - 1; B.phase = 'dealer';
+  B.dealer[1].down = false; sfx.card();
+  if (B.hands.every(h => h.res === 'Bust')) { B.msg = 'Every hand busted. Dealer wins'; B.phase = 'done'; return; }
+  const draw = () => {
+    if (R.dealerDraws(B.dealer)) { bjGive(B.dealer); later(B, tune.card_fly + 0.45, draw); }
+    else later(B, 0.35, bjSettle);
+  };
+  later(B, 0.55, draw);
+}
+function bjSettle() {
+  const d = R.bjTotal(B.dealer).total, bust = d > 21;
+  let net = 0;
+  for (const h of B.hands) {
+    if (h.res === 'Bust') { net -= h.bet; continue; }
+    const t = bjT(h);
+    if (bust || t > d) bjPay(h, 2, 'Win');
+    else if (t === d) bjPay(h, 1, 'Push');
+    else { h.res = 'Lose'; h.paid = -h.bet; }
+    net += h.paid;
+  }
+  if (net > 0) sfx.win();
+  B.msg = bust ? `Dealer busts with ${d}` : `Dealer has ${d}`;
+  B.phase = 'done';
+}
+
+// =========================================================================================
+// Baccarat (punto banco)
+// =========================================================================================
+function newBac() { return { timers: [], shoe: [], bets: { player: 0, banker: 0, tie: 0 }, last: null, spot: 'player', P: [], Bk: [], phase: 'bet', msg: 'Click a spot, click chips, then Deal', res: null }; }
+const bacTotal = () => C.bets.player + C.bets.banker + C.bets.tie;
+function bacClearTable() { C.P = []; C.Bk = []; C.res = null; C.bets = { player: 0, banker: 0, tie: 0 }; C.phase = 'bet'; C.msg = 'Click a spot, click chips, then Deal'; }
+function bacChip(v) {
+  if (C.phase === 'done') bacClearTable();
+  if (C.phase !== 'bet' || state.bank < v || C.bets[C.spot] + v > tune.bac_max) return;
+  state.bank -= v; C.bets[C.spot] += v; sfx.chip();
+}
+function bacSpot(s) { if (C.phase === 'done') bacClearTable(); if (C.phase === 'bet') C.spot = s; }
+function bacClear() { if (C.phase !== 'bet') return; state.bank += bacTotal(); C.bets = { player: 0, banker: 0, tie: 0 }; }
+function bacRebet() {
+  if (C.phase === 'done') bacClearTable();
+  if (C.phase !== 'bet') return;
+  if (bacTotal() === 0 && C.last) {
+    const need = C.last.player + C.last.banker + C.last.tie;
+    if (state.bank >= need) { state.bank -= need; C.bets = { ...C.last }; sfx.chip(); }
+  }
+  bacDeal();
+}
+function bacDeal() {
+  if (C.phase === 'done') return bacRebet();
+  if (C.phase !== 'bet') return;
+  if (bacTotal() < tune.bac_min) { C.msg = `Bet at least ${fmt(tune.bac_min)} to deal`; return; }
+  if (C.shoe.length < tune.bac_cut) C.shoe = R.shuffle(R.deck(tune.bac_decks), rng);
+  C.last = { ...C.bets }; C.phase = 'dealing'; C.msg = ''; C.P = []; C.Bk = [];
+  const coup = R.baccaratCoup(() => C.shoe.pop());
+  let t = 0;
+  coup.order.forEach(([w, c], k) => {
+    if (k === 4) t += 0.6; // a beat before third cards
+    const hand = w === 'p' ? C.P : C.Bk;
+    later(C, t, () => { dealt(c); c.third = hand.length === 2; hand.push(c); sfx.card(); });
+    t += tune.deal_gap * 2.4;
+  });
+  later(C, t + tune.card_fly + 0.3, () => bacSettle(coup));
+}
+function bacSettle(coup) {
+  const w = coup.winner, b = C.bets; let back = 0;
+  if (w === 'player') back += b.player * 2;
+  if (w === 'banker') back += b.banker * (2 - tune.bac_commission);
+  if (w === 'tie') back += b.player + b.banker + b.tie * (1 + tune.bac_tie_pays);
+  back = cents(back); state.bank += back;
+  const net = cents(back - bacTotal());
+  const p = R.bacPoint(coup.player), k = R.bacPoint(coup.banker);
+  C.res = { winner: w, net };
+  C.msg = (w === 'tie' ? `Tie, ${p} to ${k}` : w === 'player' ? `Player wins, ${p} to ${k}` : `Banker wins, ${k} to ${p}`)
+    + (net > 0 ? ` · you win ${fmt(net)}` : net < 0 ? ` · you lose ${fmt(-net)}` : ' · your bets push');
+  if (net > 0) sfx.win();
+  C.phase = 'done';
+}
+
+// =========================================================================================
+// Gin rummy
+// =========================================================================================
+const other = w => (w === 'you' ? 'bot' : 'you');
+function newGin() { return { timers: [], scores: { you: 0, bot: 0 }, boxes: { you: 0, bot: 0 }, dealer: 'you', botName: 'Marta', botHue: 200, phase: 'idle', turn: 'you', you: [], bot: [], stock: [], discard: [], offers: 0, stockOnly: false, msg: '', result: null, final: null }; }
+function ginNewGame() {
+  G.scores = { you: 0, bot: 0 }; G.boxes = { you: 0, bot: 0 }; G.final = null;
+  G.botName = NAMES[Math.floor(rng() * NAMES.length)]; G.botHue = Math.floor(rng() * 360);
+  ginDeal();
+}
+function ginDeal() {
+  G.dealer = other(G.dealer);
+  const non = other(G.dealer), d = R.shuffle(R.deck(1), rng);
+  G.you = []; G.bot = []; G.result = null; G.timers = [];
+  let k = 0;
+  for (let n = 0; n < 10; n++) for (const w of [non, G.dealer]) { G[w].push(dealt(d.pop(), k * tune.deal_gap * 0.5)); later(G, k * tune.deal_gap * 0.5, sfx.card); k++; }
+  G.stock = d; G.discard = [dealt(G.stock.pop(), k * tune.deal_gap * 0.5)];
+  G.phase = 'offer'; G.offers = 0; G.turn = non; G.stockOnly = false;
+  G.msg = non === 'you' ? 'Take the upcard or pass' : `${G.botName} looks at the upcard`;
+  G.phase = 'dealing';
+  later(G, k * tune.deal_gap * 0.5 + tune.card_fly, () => { G.phase = 'offer'; if (G.turn === 'bot') later(G, tune.bot_think, botGin); });
+}
+function ginTake(w) { const c = G.discard.pop(); dealt(c); G[w].push(c); G.phase = 'discard'; G.stockOnly = false; sfx.card(); }
+function ginDraw(w) { const c = dealt(G.stock.pop()); G[w].push(c); G.phase = 'discard'; G.stockOnly = false; sfx.card(); }
+function ginPass(w) {
+  G.offers++;
+  if (G.offers === 1) { G.turn = other(w); G.msg = G.turn === 'you' ? `${G.botName} passed. Take the upcard or pass` : `You passed. ${G.botName} looks at the upcard`; }
+  else { G.turn = other(G.dealer); G.phase = 'draw'; G.stockOnly = true; G.msg = G.turn === 'you' ? 'Both passed. Draw from the stock' : `Both passed. ${G.botName} draws from the stock`; }
+  if (G.turn === 'bot') later(G, tune.bot_think, botGin);
+}
+function ginDiscard(w, c) {
+  const h = G[w]; h.splice(h.indexOf(c), 1); dealt(c); G.discard.push(c); sfx.card();
+  if (G.stock.length <= 2) { G.phase = 'over'; G.result = { void: true }; G.msg = 'Two cards left in the stock and nobody knocked. No score this hand'; return; }
+  G.turn = other(w); G.phase = 'draw';
+  G.msg = G.turn === 'you' ? 'Your turn: draw from the stock or the discard pile' : `${G.botName} is thinking`;
+  if (G.turn === 'bot') later(G, tune.bot_think, botGin);
+}
+function ginKnock(w) {
+  const bd = R.ginBestDiscard(G[w]);
+  if (bd.pts > tune.gin_knock) return;
+  const h = G[w]; h.splice(h.indexOf(bd.card), 1); dealt(bd.card); G.discard.push(bd.card);
+  ginResolve(w);
+}
+function botGin() {
+  if (G.turn !== 'bot' || !['offer', 'draw'].includes(G.phase)) return;
+  const up = G.discard[G.discard.length - 1];
+  const wants = up && !G.stockOnly && R.ginBestDiscard(G.bot.concat(up)).pts < R.ginBest(G.bot).pts;
+  if (G.phase === 'offer') { if (wants) { ginTake('bot'); G.msg = `${G.botName} takes the upcard`; } else return ginPass('bot'); }
+  else if (wants) { ginTake('bot'); G.msg = `${G.botName} takes from the discard pile`; }
+  else { ginDraw('bot'); G.msg = `${G.botName} draws from the stock`; }
+  later(G, tune.bot_think, () => {
+    const bd = R.ginBestDiscard(G.bot);
+    if (bd.pts <= tune.gin_bot_knock) ginKnock('bot');
+    else ginDiscard('bot', bd.card);
+  });
+}
+function ginResolve(kn) {
+  const op = other(kn), kb = R.ginBest(G[kn]), ob = R.ginBest(G[op]), gin = kb.pts === 0;
+  let dead = ob.dead, laid = [];
+  if (!gin) { const lo = R.ginLayoff(ob.dead, kb.melds); dead = lo.dead; laid = lo.laid; }
+  const dpts = R.ginSum(dead);
+  const sc = R.ginScore(kb.pts, dpts, gin, tune.gin_bonus);
+  const win = sc.winner === 'knocker' ? kn : op;
+  G.scores[win] += sc.points; G.boxes[win]++;
+  G.result = { kn, gin, kpts: kb.pts, dpts, laid, win, points: sc.points, how: sc.how, melds: { [kn]: kb, [op]: ob } };
+  const nm = w => (w === 'you' ? 'You' : G.botName);
+  const knock = gin ? `${nm(kn)} ${kn === 'you' ? 'go' : 'goes'} gin` : `${nm(kn)} ${kn === 'you' ? 'knock' : 'knocks'} with ${kb.pts}`;
+  const left = laid.length ? `${nm(op)} ${op === 'you' ? 'lay' : 'lays'} off ${laid.length}, leaving ${dpts} deadwood`
+    : `${nm(op)} ${op === 'you' ? 'have' : 'has'} ${dpts} deadwood`;
+  const how = sc.how === 'undercut' ? `${nm(op)} ${op === 'you' ? 'undercut' : 'undercuts'} and ${op === 'you' ? 'score' : 'scores'} ${sc.points}`
+    : `${nm(kn)} ${kn === 'you' ? 'score' : 'scores'} ${sc.points}`;
+  G.msg = `${knock}. ${left}. ${how}`;
+  if (win === 'you') sfx.win();
+  G.phase = 'over'; G.turn = null;
+  if (G.scores[win] >= tune.gin_target) {
+    const t = R.ginGameTotal({ score: G.scores[win], boxes: G.boxes[win] }, { score: G.scores[other(win)], boxes: G.boxes[other(win)] }, tune.gin_game_bonus, tune.gin_box);
+    const money = cents(t.net * tune.gin_point);
+    // shortcut: a loss bigger than the bankroll stops at $0, no debt; upgrade if gin stakes get raised
+    if (win === 'you') state.bank += money; else state.bank = Math.max(0, state.bank - money);
+    G.final = { win, ...t, money, shutout: G.scores[other(win)] === 0 };
+  }
+}
+function ginNext() { if (G.phase !== 'over') return; if (G.final) ginNewGame(); else ginDeal(); }
+/** Your hand in table order: melds first, then deadwood by rank. */
+function ginOrder(hand) {
+  const b = R.ginBest(hand);
+  const gr = c => (c.r === 14 ? 1 : c.r);
+  return { groups: b.melds.map(m => m.slice().sort((x, y) => gr(x) - gr(y) || x.s - y.s)).concat([b.dead.slice().sort((x, y) => gr(x) - gr(y) || x.s - y.s)]), pts: b.pts };
+}
+
+// =========================================================================================
+// Drawing the screens
+// =========================================================================================
+function topBar() {
+  ctx.fillStyle = '#161e26'; ctx.fillRect(0, 0, W, 48);
+  if (state.table) {
+    textButton('Lobby', 24, 24, 17, () => leave(), 'left', { enabled: canLeave(), key: 'Escape' });
+    text(TABLES[state.table].name, 100, 24, 17, COL.text, 'left', 600);
+  } else text(TITLE, 24, 24, 18, COL.text, 'left', 700);
+  let x = W - 24;
+  const r = textButton('Rules', x, 24, 17, () => openRules(state.table || 'holdem'), 'right', { key: 'KeyR' }); x = r.x - 18;
+  const s = textButton(muted ? 'Sound off' : 'Sound on', x, 24, 17, () => setMuted(!muted), 'right', { key: 'KeyM' }); x = s.x - 26;
+  const atTable = H.seats[0].stack;
+  if (state.bank < tune.reload_below && atTable === 0) {
+    const b = textButton(`Reload ${fmt(tune.bankroll)}`, x, 24, 17, () => { state.bank += tune.bankroll; sfx.chip(); }, 'right'); x = b.x - 22;
+  }
+  if (atTable > 0) { text(`At table ${fmt(atTable)}`, x, 24, 17, COL.muted, 'right'); ctx.font = `400 17px ${FONT}`; x -= ctx.measureText(`At table ${fmt(atTable)}`).width + 22; }
+  text(`Bankroll ${fmt(state.bank)}`, x, 24, 17, COL.text, 'right', 600);
+}
+
+function drawLobby() {
+  ctx.fillStyle = COL.room; ctx.fillRect(0, 0, W, H_);
+  topBar();
+  // the hero: the room's name, what it is, and a fan of four aces
+  text(TITLE, 80, 128, 56, COL.text, 'left', 700);
+  text('Four tables, real casino rules from Britannica, one bankroll', 82, 178, 19, COL.muted, 'left');
+  [0, 1, 2, 3].forEach(k => {
+    ctx.save(); ctx.translate(1050, 250); ctx.rotate((k - 1.5) * 0.2);
+    drawCard(ctx, { r: 14, s: k }, -34, -176, 68, 96, true); ctx.restore();
+  });
+  // one tile per table
+  const ids = ['holdem', 'bj', 'bac', 'gin'];
+  ids.forEach((id, i) => {
+    const x = 64 + i * 292, y = 236, w = 276, h = 392, cx = x + w / 2;
+    const tile = hot(x, y, w, h, () => sit(id));
+    const lit = hover(tile);
+    rr(ctx, x, y - (lit ? 4 : 0), w, h, 8); ctx.fillStyle = lit ? '#25303b' : '#1f2933'; ctx.fill();
+    const ty = y - (lit ? 4 : 0);
+    drawMiniTable(ctx, id, cx, ty + 100);
+    text(TABLES[id].name, cx, ty + 214, 22, COL.text, 'center', 700);
+    text(TABLES[id].line(), cx, ty + 244, 15, COL.muted);
+    text(TABLES[id].blurb, cx, ty + 272, 15, COL.dimText);
+    button('Sit down', x + 20, ty + h - 70, w - 40, 48, () => sit(id), { kind: lit ? 'primary' : undefined, key: 'Digit' + (i + 1) });
+  });
+  text('Rules for every game are one click away at the top right', W / 2, 676, 15, COL.dimText);
+}
+/** A small table with a game's cards and chips on it, for the lobby. */
+function drawMiniTable(g, id, cx, cy) {
+  drawTable(g, cx, cy, 92, 50, 0.34);
+  const c = (r, s, x, y, up = true) => drawCard(g, { r, s }, x, y, 26, 37, up);
+  if (id === 'holdem') { [[14, 0], [13, 1], [7, 2], [7, 3], [2, 1]].forEach(([r, s], k) => c(r, s, cx - 72 + k * 29, cy - 24)); drawStack(g, cx, cy + 34, 130, false); }
+  if (id === 'bj') { c(14, 2, cx - 30, cy - 40); c(10, 0, cx - 2, cy - 40, false); c(9, 1, cx - 28, cy + 2); c(12, 3, cx - 2, cy + 2); drawStack(g, cx + 58, cy + 30, 30, false); }
+  if (id === 'bac') { c(8, 3, cx - 72, cy - 24); c(13, 1, cx - 44, cy - 24); c(5, 0, cx + 18, cy - 24); c(3, 2, cx + 46, cy - 24); drawStack(g, cx, cy + 34, 105, false); }
+  if (id === 'gin') { [[3, 1], [4, 1], [5, 1], [9, 0], [9, 2], [9, 3]].forEach(([r, s], k) => c(r, s, cx - 80 + k * 24 + (k > 2 ? 10 : 0), cy - 24)); }
+}
+
+function feltBase() {
+  ctx.fillStyle = COL.room; ctx.fillRect(0, 0, W, H_);
+  drawTable(ctx, TX, TY, TRX, TRY);
+}
+
+function drawHoldem() {
+  feltBase(); SHOE.x = 640; SHOE.y = 150;
+  const me = H.seats[0];
+  // pot and board
+  const pot = potAll() - H.seats.reduce((t, s) => t + s.bet, 0);
+  if (pot > 0) { drawStack(ctx, TX - 54, 242, pot, false); text(`Pot ${fmt(pot)}`, TX - 26, 238, 18, COL.text, 'left', 600); }
+  H.board.forEach((c, k) => {
+    if (!visible(c)) return;
+    const [x, y] = cardXY(c, TX - 161 + k * 66, 262);
+    drawCard(ctx, c, x, y, 58, 82, true);
+  });
+  if (H.msg) text(H.msg, TX, 368, 16, COL.text, 'center', 600);
+  feltPrint(`Card Room  ·  Texas Hold'em no-limit  ·  Stakes ${fmt(tune.small_blind)}/${fmt(tune.big_blind)}`, 402, 14);
+  // seats
+  H.seats.forEach((s, i) => {
+    const [x, y] = seatXY(i);
+    const plate = () => { rr(ctx, x - 56, y + 24, 112, 42, 4); ctx.fillStyle = 'rgba(10,14,18,.9)'; ctx.fill(); }; // the seat's nameplate
+    if (i === 0 && s.out && s.stack === 0) { drawAvatar(ctx, x, y, 28, s.hue, null, true); plate(); text('Sitting out', x, y + 45, 15, COL.muted); return; }
+    const ring = H.cur === i ? COL.amber : s.won ? COL.win : null;
+    drawAvatar(ctx, x, y, 28, s.hue, ring, s.folded || !s.inHand);
+    plate();
+    text(s.name, x, y + 36, 15, s.folded ? COL.dimText : COL.text, 'center', 600);
+    text(s.allIn && s.stack === 0 && H.street !== 'done' ? 'All-in' : fmt(s.stack), x, y + 54, 15, s.folded ? COL.dimText : COL.amber, 'center', 600);
+    const status = s.won ? `Wins ${fmt(s.won)}` : s.shown || s.last;
+    if (status) text(status, x, y + 78, 15, s.won ? COL.win : s.shown ? COL.amber : COL.muted, 'center', s.won || s.shown ? 600 : 400);
+    // cards
+    if (s.cards.length && !s.folded) {
+      const big = i === 0, cw = big ? 60 : 32, ch = big ? 84 : 45;
+      // a bot's cards sit over its seat, as at a real client; the top seats hold them beside, under the top bar
+      const [cx, cy] = big ? [TX, 492] : y < 150 ? [x + 66, y - 2] : [x + 20, y - 26];
+      const showFace = i === 0 || (s.shown && H.street !== 'deal');
+      s.cards.forEach((c, k) => {
+        if (!visible(c)) return;
+        const tx = cx - cw - 2 + k * (cw + 4), ty = cy - ch / 2;
+        const [fx, fy] = cardXY(c, tx, ty);
+        const inBest = s.best && s.best.includes(c);
+        drawCard(ctx, c, fx, fy, cw, ch, showFace, inBest && H.street === 'done' ? 6 : 0);
+      });
+    }
+    if (s.bet > 0) { const [bx, by] = i === 0 ? [TX + 92, 494] : toward(i, 0.52); drawStack(ctx, bx - 12, by + 6, s.bet); }
+    if (H.button === i && H.street !== 'idle') { const [dx, dy] = toward(i, 0.6); const a = seatAng(i) + Math.PI / 2; drawDealerButton(ctx, dx + Math.cos(a) * 40, dy + Math.sin(a) * 40); }
+  });
+  // the pot sliding to winners
+  for (const sl of H.slides) {
+    const k = clamp((state.t - sl.at) / tune.chip_slide, 0, 1); if (k >= 1) continue;
+    const [x, y] = seatXY(sl.i);
+    drawStack(ctx, lerp(TX - 54, x, ease(k)), lerp(242, y, ease(k)), sl.amount, false);
+  }
+  // your controls
+  slider = null;
+  if (me.out || me.stack === 0 && !me.inHand) {
+    text('You are sitting out', 1060, 600, 16, COL.muted);
+    button(`Buy in ${fmt(Math.min(tune.buy_in, Math.floor(state.bank)))}`, 960, 632, 200, 48, () => { holdemBuyIn(); if (H.street === 'idle') startHand(); },
+      { kind: 'primary', enabled: state.bank >= tune.big_blind, key: 'Space' });
+    return;
+  }
+  const myTurn = H.cur === 0 && betting();
+  const toCall = H.currentBet - me.bet, minTo = minRaiseTo(me), maxTo = me.bet + me.stack;
+  const canRaise = myTurn && !me.capped && me.stack > toCall;
+  H.raiseTo = clamp(H.raiseTo || minTo, minTo, maxTo);
+  chipTray(v => { H.raiseTo = clamp(H.raiseTo + v, minTo, maxTo); sfx.chip(); }, v => canRaise && H.raiseTo + v <= maxTo);
+  if (!myTurn) {
+    text(me.folded ? 'Folded. Waiting for the next hand' : H.street === 'done' ? 'Next hand coming up' : 'Waiting for your turn', 1075, 668, 16, COL.muted);
+    return;
+  }
+  const pot2 = potAll();
+  const presets = [['Min', minTo], ['½ pot', H.currentBet + Math.round((pot2 + toCall) / 2)], ['Pot', H.currentBet + pot2 + toCall], ['All-in', maxTo]];
+  presets.forEach(([l, v], k) => button(l, 868 + k * 100, 588, 92, 30, () => { H.raiseTo = clamp(v, minTo, maxTo); }, { enabled: canRaise, size: 15 }));
+  // the raise slider: a drawn track and handle
+  const sx0 = 872, sx1 = 1160, sy = 636, f = maxTo > minTo ? (H.raiseTo - minTo) / (maxTo - minTo) : 1;
+  ctx.globalAlpha = canRaise ? 1 : 0.35;
+  rr(ctx, sx0, sy - 3, sx1 - sx0, 6, 3); ctx.fillStyle = '#2a333c'; ctx.fill();
+  rr(ctx, sx0, sy - 3, (sx1 - sx0) * f, 6, 3); ctx.fillStyle = COL.amber; ctx.fill();
+  ctx.beginPath(); ctx.arc(lerp(sx0, sx1, f), sy, 11, 0, Math.PI * 2); ctx.fillStyle = '#f3efe8'; ctx.fill();
+  ctx.globalAlpha = 1;
+  text(fmt(H.raiseTo), 1256, sy, 18, COL.text, 'right', 700);
+  if (canRaise) slider = { x: sx0 - 12, y: sy - 16, w: sx1 - sx0 + 24, h: 32, set: x => { H.raiseTo = Math.round(lerp(minTo, maxTo, clamp((x - sx0) / (sx1 - sx0), 0, 1))); } };
+  button('Fold', 868, 660, 120, 46, () => act(0, 'fold'), { key: 'KeyF' });
+  if (toCall <= 0) button('Check', 996, 660, 130, 46, () => act(0, 'check'), { key: 'Space' });
+  else button(toCall >= me.stack ? `Call ${fmt(me.stack)}` : `Call ${fmt(toCall)}`, 996, 660, 130, 46, () => act(0, 'call'), { key: 'Space' });
+  const rl = H.raiseTo >= maxTo ? `All-in ${fmt(maxTo)}` : H.currentBet === 0 ? `Bet ${fmt(H.raiseTo)}` : `Raise to ${fmt(H.raiseTo)}`;
+  button(rl, 1134, 660, 126, 46, () => act(0, 'raise', H.raiseTo), { kind: 'primary', enabled: canRaise, key: 'KeyB', size: rl.length > 13 ? 14 : 17 });
+}
+
+function feltWords(lines, y0, gap = 24) { lines.forEach((l, k) => feltPrint(l, y0 + k * gap)); }
+function handRow(cards, cx, cy, cw, ch, gap, opts = {}) {
+  const n = cards.length, w = cw + (n - 1) * gap;
+  cards.forEach((c, k) => {
+    if (!visible(c)) return;
+    let tx = cx - w / 2 + k * gap, ty = cy - ch / 2;
+    if (c.third) { // baccarat's third card lies sideways
+      const [x, y] = cardXY(c, tx, ty + (ch - cw) / 2);
+      ctx.save(); ctx.translate(x + ch / 2, y + cw / 2); ctx.rotate(Math.PI / 2); drawCard(ctx, c, -cw / 2, -ch / 2, cw, ch, true); ctx.restore();
+      return;
+    }
+    const [x, y] = cardXY(c, tx, ty);
+    drawCard(ctx, c, x, y, cw, ch, !c.down && !opts.down, opts.lift ? opts.lift(c) : 0);
+  });
+}
+
+function drawBJ() {
+  feltBase(); SHOE.x = TX + 296; SHOE.y = 196;
+  drawRack(ctx, TX, 120); drawShoe(ctx, SHOE.x, SHOE.y);
+  text('Dealer', TX - 120, 200, 15, COL.print, 'right', 600);
+  handRow(B.dealer, TX, 200, 64, 90, 40);
+  if (B.dealer.length >= 2 && B.dealer.every(visible)) {
+    const shown = B.dealer.filter(c => !c.down), t = R.bjTotal(shown).total;
+    text(B.dealer.some(c => c.down) ? `Shows ${t}` : t > 21 ? `Bust, ${t}` : String(t), TX, 262, 17, COL.text, 'center', 600);
+  }
+  feltWords(['Blackjack pays 3 to 2', 'Dealer must draw to 16 and stand on all 17s', 'Insurance pays 2 to 1'], 286, 20);
+  const xs = B.hands.length > 1 ? [470, 810] : [TX];
+  const spots = B.hands.length ? B.hands : [{ cards: [], bet: B.bet, res: '' }];
+  spots.forEach((h, k) => {
+    const x = xs[k] || TX;
+    ell(ctx, x, 498, 46, 30); ctx.lineWidth = 2; ctx.strokeStyle = COL.line; ctx.stroke(); // the betting circle, painted on the felt
+    if (h.bet) drawStack(ctx, x - (h.bet >= 100 ? 14 : 0), 504, h.bet, true);
+    if (h.cards.length) {
+      handRow(h.cards, x, 414, 64, 90, 26);
+      const t = bjT(h), active = B.phase === 'play' && B.active === k;
+      if (h.cards.every(visible)) text(h.res === 'Bust' ? `Bust, ${t}` : R.isNatural(h.cards) && !h.split ? 'Blackjack' : String(t), x, 354, 17, active ? COL.amber : COL.text, 'center', 600);
+      if (h.res) {
+        const good = h.paid > 0, col = good ? COL.win : h.res === 'Push' ? COL.text : COL.lose;
+        text(h.res + (h.paid > 0 ? ` +${fmt(h.paid)}` : h.paid < 0 ? ` ${fmt(h.paid)}` : ''), x, 548, 17, col, 'center', 700);
+      }
+    }
+  });
+  if (B.ins) text(`Insurance ${fmt(B.ins)}`, TX + 180, 498, 15, COL.muted, 'left');
+  if (B.msg) text(B.msg, TX, 586, 16, COL.text, 'center', 600);
+  chipTray(bjChip, v => (B.phase === 'bet' || B.phase === 'done') && state.bank >= v && (B.phase === 'done' ? v : B.bet + v) <= tune.bj_max);
+  const y = 642;
+  if (B.phase === 'bet' || B.phase === 'done') {
+    button('Clear', 868, y, 120, 52, bjClear, { enabled: B.phase === 'bet' && B.bet > 0 });
+    button('Rebet', 996, y, 130, 52, bjRebet, { enabled: B.last > 0 && state.bank >= B.last && (B.phase === 'done' || B.bet === 0) });
+    button('Deal', 1134, y, 126, 52, bjDeal, { kind: 'primary', enabled: B.phase === 'bet' ? B.bet >= tune.bj_min : B.last > 0 && state.bank >= B.last, key: 'Space' });
+  } else if (B.phase === 'insurance') {
+    button('No insurance', 868, y, 180, 52, () => bjInsure(false), { key: 'KeyN' });
+    button(`Insurance ${fmt(B.hands[0].bet / 2)}`, 1056, y, 204, 52, () => bjInsure(true), { kind: 'primary', key: 'KeyI' });
+  } else {
+    const on = B.phase === 'play';
+    button('Hit', 868, y, 92, 52, bjHit, { kind: 'primary', enabled: on, key: 'KeyH' });
+    button('Stand', 968, y, 92, 52, bjStand, { enabled: on, key: 'KeyS' });
+    button('Double', 1068, y, 92, 52, bjDouble, { enabled: on && bjCanDouble(), key: 'KeyD' });
+    button('Split', 1168, y, 92, 52, bjSplit, { enabled: on && bjCanSplit(), key: 'KeyP' });
+  }
+}
+
+function drawBac() {
+  feltBase(); SHOE.x = TX + 372; SHOE.y = 300; // the shoe sits at the table's end, clear of the third cards
+  drawRack(ctx, TX, 120); drawShoe(ctx, SHOE.x, SHOE.y);
+  const pts = cs => (cs.length >= 2 && cs.every(visible) ? String(R.bacPoint(cs)) : '');
+  const win = C.res && C.res.winner;
+  text('Player', 456, 150, 18, win === 'player' ? COL.win : COL.text, 'center', 600);
+  text('Banker', 784, 150, 18, win === 'banker' ? COL.win : COL.text, 'center', 600);
+  handRow(C.P, 456, 216, 64, 90, 72); handRow(C.Bk, 784, 216, 64, 90, 72);
+  text(pts(C.P), 456, 286, 22, COL.text, 'center', 700); text(pts(C.Bk), 784, 286, 22, COL.text, 'center', 700);
+  feltWords([`Banker wins pay 1 to 1 less ${Math.round(tune.bac_commission * 100)}% · Tie pays ${tune.bac_tie_pays} to 1`], 316);
+  const zones = [['player', 'Player', 'pays 1 to 1', 335], ['tie', 'Tie', `pays ${tune.bac_tie_pays} to 1`, 550], ['banker', 'Banker', `pays 1 to 1 less ${Math.round(tune.bac_commission * 100)}%`, 765]];
+  for (const [id, name, pays, x] of zones) {
+    const zb = hot(x, 336, 180, 132, () => bacSpot(id), { enabled: C.phase === 'bet' || C.phase === 'done' });
+    rr(ctx, x, 336, 180, 132, 6); ctx.fillStyle = C.spot === id && C.phase === 'bet' ? COL.zoneOn : hover(zb) && zb.enabled ? COL.zoneHi : COL.zone; ctx.fill();
+    if (C.spot === id && C.phase === 'bet') { ctx.fillStyle = COL.amber; ctx.fillRect(x + 20, 462, 140, 3); }
+    text(name, x + 90, 358, 18, win === id ? COL.win : COL.text, 'center', 600);
+    text(pays, x + 90, 380, 14, COL.muted);
+    if (C.bets[id]) drawStack(ctx, x + 66, 436, C.bets[id], true);
+  }
+  if (C.msg) text(C.msg, TX, 520, 16, COL.text, 'center', 600);
+  chipTray(bacChip, v => (C.phase === 'bet' || C.phase === 'done') && state.bank >= v);
+  const y = 642;
+  button('Clear', 868, y, 120, 52, bacClear, { enabled: C.phase === 'bet' && bacTotal() > 0 });
+  button('Rebet', 996, y, 130, 52, bacRebet, { enabled: !!C.last && (C.phase === 'done' || (C.phase === 'bet' && bacTotal() === 0)) });
+  button('Deal', 1134, y, 126, 52, bacDeal, { kind: 'primary', enabled: C.phase === 'bet' ? bacTotal() >= tune.bac_min : C.phase === 'done' && !!C.last, key: 'Space' });
+}
+
+function drawGin() {
+  feltBase(); SHOE.x = 640; SHOE.y = 150;
+  const res = G.result && !G.result.void ? G.result : null;
+  drawAvatar(ctx, TX, 86, 24, G.botHue, G.turn === 'bot' ? COL.amber : null, false);
+  text(G.botName + (G.dealer === 'bot' ? ', dealing' : ''), TX + 36, 86, 15, COL.text, 'left', 600);
+  // the bot's hand: face down, laid open after a knock
+  if (res) drawGroups(ginOrder(G.bot).groups, 178, 48, 68, 30, res.laid, false);
+  else handRow(G.bot, TX, 170, 40, 56, 18, { down: true });
+  // stock and discard
+  if (G.stock.length) {
+    for (let k = Math.min(4, Math.ceil(G.stock.length / 8)); k >= 0; k--) drawCard(ctx, null, 536 - k * 1.5, 274 - k * 1.5, 64, 90, false);
+  }
+  const canDraw = G.turn === 'you' && (G.phase === 'draw' || G.phase === 'offer');
+  const sb = hot(530, 268, 76, 100, () => ginDraw('you'), { enabled: canDraw && G.phase === 'draw' && G.stock.length > 0 });
+  text(`Stock ${G.stock.length}`, 568, 384, 15, sb.enabled && hover(sb) ? COL.text : COL.muted);
+  const top = G.discard[G.discard.length - 1];
+  const canUp = canDraw && !!top && !G.stockOnly;
+  const db = hot(668, 268, 76, 100, () => ginTake('you'), { enabled: canUp });
+  if (G.discard.length > 1) drawCard(ctx, G.discard[G.discard.length - 2], 676, 274, 64, 90, true);
+  if (top && visible(top)) { const [x, y] = cardXY(top, 676, 274); drawCard(ctx, top, x, y, 64, 90, true, db.enabled && hover(db) ? 6 : 0); }
+  text('Discard', 708, 384, 15, db.enabled && hover(db) ? COL.text : COL.muted);
+  // score pad
+  const nm = { you: 'You', bot: G.botName };
+  text(`Game to ${tune.gin_target}`, 900, 268, 15, COL.muted, 'left');
+  ['you', 'bot'].forEach((w, k) => {
+    text(nm[w], 900, 296 + k * 26, 17, COL.text, 'left', 600);
+    text(`${G.scores[w]}`, 1010, 296 + k * 26, 17, COL.text, 'right', 700);
+    text(G.boxes[w] === 1 ? '1 box' : `${G.boxes[w]} boxes`, 1024, 296 + k * 26, 15, COL.muted, 'left');
+  });
+  text(`${Math.round(tune.gin_point * 100)}¢ a point`, 900, 352, 15, COL.muted, 'left');
+  // your hand, melds grouped, deadwood last
+  const ord = ginOrder(G.you);
+  const canDiscard = G.turn === 'you' && G.phase === 'discard';
+  drawGroups(ord.groups, 500, 60, 84, 44, res ? res.laid : null, canDiscard);
+  if (G.you.length) text(ord.pts === 0 ? 'Gin: every card melded' : `Deadwood ${ord.pts}`, TX, 566, 16, ord.pts <= tune.gin_knock ? COL.amber : COL.muted, 'center', 600);
+  if (G.msg) text(G.msg, TX, 430, 16, COL.text, 'center', 600);
+  if (G.final) {
+    const f = G.final, w = f.win === 'you';
+    text(`${w ? 'You win' : `${G.botName} wins`} the game: ${f.winner} to ${f.loser}${f.shutout ? ', a shutout' : ''}. ${w ? 'You collect' : 'You pay'} ${fmt(f.money)}`, TX, 458, 17, w ? COL.win : COL.lose, 'center', 700);
+  }
+  // buttons
+  const y = 642;
+  if (G.phase === 'offer' && G.turn === 'you') {
+    button('Pass', 996, y, 130, 52, () => ginPass('you'), { key: 'Space' });
+    button('Take upcard', 1134, y, 126, 52, () => ginTake('you'), { kind: 'primary', size: 16 });
+  } else if (canDiscard) {
+    const bd = R.ginBestDiscard(G.you);
+    text('Click a card to discard it', 1000, 610, 15, COL.muted, 'center');
+    button(bd.pts === 0 ? 'Gin' : `Knock (${bd.pts})`, 1134, y, 126, 52, () => ginKnock('you'), { kind: 'primary', enabled: bd.pts <= tune.gin_knock, key: 'KeyK' });
+  } else if (G.phase === 'draw' && G.turn === 'you') {
+    button('Draw from stock', 1060, y, 200, 52, () => ginDraw('you'), { key: 'Space' });
+  } else if (G.phase === 'over') {
+    button(G.final ? 'New game' : 'Next hand', 1110, y, 150, 52, ginNext, { kind: 'primary', key: 'Space' });
+  }
+}
+/** Card groups in a row with gaps between them; laid-off cards drawn lifted. */
+function drawGroups(groups, cy, cw, ch, gap, laid, clickable) {
+  const cards = groups.reduce((n, g) => n + g.length, 0); if (!cards) return;
+  const used = groups.filter(g => g.length);
+  const w = cw + (cards - 1) * gap + (used.length - 1) * 16;
+  let x = TX - w / 2;
+  used.forEach(g => {
+    g.forEach(c => {
+      if (visible(c)) {
+        const [fx, fy] = cardXY(c, x, cy - ch / 2);
+        let lift = laid && laid.includes(c) ? 10 : 0;
+        if (clickable) {
+          const b = hot(x, cy - ch / 2 - 10, gap, ch + 10, () => ginDiscard('you', c));
+          if (hover(b)) lift = 12;
+        }
+        drawCard(ctx, c, fx, fy, cw, ch, true, lift);
+      }
+      x += gap;
+    });
+    x += 16;
+  });
+  // the last card of the row takes its full width as a target
+  if (clickable) ui[ui.length - 1].w = cw;
+}
+
+function drawFigures() {
+  ctx.fillStyle = COL.room; ctx.fillRect(0, 0, W, H_);
+  text('Figures', W / 2, 40, 26, COL.text, 'center', 600);
+  const cards = [[14, 0, 'Ace of spades'], [14, 1, 'Ace of hearts'], [14, 2, 'Ace of diamonds'], [14, 3, 'Ace of clubs'], [10, 1, 'Ten of hearts'], [12, 0, 'Queen of spades']];
+  cards.forEach(([r, s, n], k) => { drawCard(ctx, { r, s }, 70 + k * 150, 90, 72, 100, true); text(n, 106 + k * 150, 214, 15, COL.muted); });
+  drawCard(ctx, null, 970, 90, 72, 100, false); text('Card back', 1006, 214, 15, COL.muted);
+  drawCard(ctx, { r: 9, s: 3 }, 1100, 120, 36, 50, true); text('Small card', 1118, 214, 15, COL.muted);
+  DENOMS.forEach((v, k) => { drawChip(ctx, 100 + k * 120, 300, 30, v); text(`$${v} chip`, 100 + k * 120, 350, 15, COL.muted); });
+  drawStack(ctx, 760, 310, 387, false); text('Chip stack', 760, 350, 15, COL.muted);
+  drawAvatar(ctx, 900, 300, 28, 200, null, false); text('Seat', 900, 350, 15, COL.muted);
+  drawAvatar(ctx, 1000, 300, 28, 30, COL.amber, false); text('Seat to act', 1000, 350, 15, COL.muted);
+  drawDealerButton(ctx, 1100, 300); text('Dealer button', 1100, 350, 15, COL.muted);
+  [['holdem', 196], ['bj', 492], ['bac', 788], ['gin', 1084]].forEach(([id, x]) => { drawMiniTable(ctx, id, x, 500, false); text(TABLES[id].name, x, 600, 15, COL.muted); });
+  [0, 1, 2, 3].forEach(s => suit(ctx, s, 520 + s * 60, 660, 34, s === 0 ? '#e9edf1' : INK[s]));
+  text('Suits', 610, 700, 15, COL.muted);
+}
+
+// ---- Rules overlay ----------------------------------------------------------------------
+const rulesEl = document.getElementById('rules');
+function openRules(g) {
+  rulesEl.hidden = false; showRules(g); rulesEl.scrollTop = 0;
+}
+function showRules(g) {
+  state.rulesFor = g;
+  rulesEl.querySelectorAll('section').forEach(s => { s.hidden = s.dataset.g !== g; });
+  rulesEl.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
+}
+document.getElementById('rulesNav').addEventListener('click', e => { if (e.target.dataset.g) showRules(e.target.dataset.g); });
+document.getElementById('rulesClose').addEventListener('click', () => { rulesEl.hidden = true; });
+addEventListener('keydown', e => { if (!rulesEl.hidden && (e.code === 'Escape' || e.code === 'KeyR')) { rulesEl.hidden = true; e.stopImmediatePropagation(); hit.clear(); } }, true);
+(function buildRankings() {
+  const S = { s: 0, h: 1, d: 2, c: 3 }, RK = { A: 14, K: 13, Q: 12, J: 11, T: 10 };
+  const rows = [
+    ['Royal flush', 'Ace, king, queen, jack and ten of one suit', 'As Ks Qs Js Ts'],
+    ['Straight flush', 'Five in sequence, all one suit', '9h 8h 7h 6h 5h'],
+    ['Four of a kind', 'Four cards of one rank', 'Qc Qd Qh Qs 4d'],
+    ['Full house', 'Three of one rank and a pair', 'Jd Jc Js 8h 8s'],
+    ['Flush', 'Any five of one suit', 'Kd Td 7d 4d 2d'],
+    ['Straight', 'Five in sequence, mixed suits. Ace can be high or low', 'Ts 9h 8c 7d 6s'],
+    ['Three of a kind', 'Three cards of one rank', '7c 7h 7s Kd 2c'],
+    ['Two pair', 'Two different pairs', 'Ah Ad 9c 9s 5h'],
+    ['One pair', 'Two cards of one rank', '8d 8s Kc 6h 3d'],
+    ['High card', 'None of the above: the highest card plays', 'Ac Jd 9s 6c 3h'],
+  ];
+  const box = document.getElementById('rankings');
+  for (const [name, desc, cs] of rows) {
+    const row = document.createElement('div'); row.className = 'rank';
+    const cv = document.createElement('canvas'), dpr = devicePixelRatio || 1;
+    cv.width = 190 * dpr; cv.height = 56 * dpr; cv.style.width = '190px'; cv.style.height = '56px';
+    const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    cs.split(' ').forEach((t, k) => drawCard(g, { r: RK[t[0]] || +t[0], s: S[t[1]] }, 2 + k * 37, 4, 34, 48, true));
+    const d = document.createElement('div'); d.innerHTML = `<b>${name}</b><span>${desc}</span>`;
+    row.append(cv, d); box.append(row);
+  }
+})();
+
+// ---- Scenes -------------------------------------------------------------------------------
+const TABLE_DRAW = { holdem: drawHoldem, bj: drawBJ, bac: drawBac, gin: drawGin };
+const TABLE_STATE = () => ({ holdem: H, bj: B, bac: C, gin: G })[state.table];
+const scenes = {
+  figures: { update(dt) { state.t += dt; }, draw: drawFigures },
+  title: {
+    update(dt) { state.t += dt; if (pressed('Enter')) sit('holdem'); },
+    draw: drawLobby,
+  },
+  play: {
+    update(dt) { state.t += dt; runTimers(TABLE_STATE(), dt); },
+    draw() { TABLE_DRAW[state.table](); topBar(); },
+  },
+};
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (rulesEl.hidden) {
+    // one input per drawn frame, so each click meets the screen the player saw
+    if (uiFresh && clicks.length) {
+      const [x, y] = clicks.shift(); uiFresh = false;
+      for (let k = ui.length - 1; k >= 0; k--) { const b = ui[k]; if (inside(b, x, y)) { if (b.enabled) b.fn(); break; } }
+    }
+    for (const b of ui.slice()) if (uiFresh && b.key && b.enabled && pressed(b.key)) { b.fn(); hit.delete(b.key); uiFresh = false; }
+  } else clicks.length = 0;
+  scenes[scene].update(STEP); hit.clear();
+  state.bank = cents(state.bank);
+}
+let last, acc = 0;
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now;
+  while (acc >= STEP) { step(); acc -= STEP; }
+  drawFrame();
+}
+function drawFrame() {
+  ui = []; uiFresh = true;
+  scenes[scene].draw();
+  canvas.style.cursor = ui.some(b => b.enabled && hover(b)) || dragging ? 'pointer' : 'default';
+}
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) drawFrame();
+  },
+};
+
+reset();
+scene = params.get('scene') || 'title';
+if (scene === 'play') sit(params.get('table') || 'holdem');
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>
