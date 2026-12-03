@@ -49,7 +49,8 @@
         <button data-g="bac">Baccarat</button>
         <button data-g="gin">Gin Rummy</button>
       </nav>
-      <button class="close" id="rulesClose">Close</button>
+      <button class="close" id="rulesSound">Sound on</button>
+      <button class="close" id="rulesClose" style="margin-left:18px">Close</button>
     </div>
 
     <section data-g="holdem">
@@ -172,7 +173,9 @@
 const params = new URLSearchParams(location.search);
 const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
 const STEP = 1 / 60;            // simulation step in seconds
-const W = 1280, H_ = 720;       // logical size
+let W = 1280, H_ = 720;         // logical size: 1280x720 on wide screens, 430 wide and as tall as the screen when upright
+let PORTRAIT = false;           // a phone held upright gets its own layouts
+const COARSE = matchMedia('(pointer: coarse)').matches; // a touch screen
 const PIXEL = false;
 const FONT = '"Segoe UI", Inter, system-ui, sans-serif';
 const TITLE = 'Card Room';
@@ -190,6 +193,8 @@ const events = [];
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 function fit() {
+  PORTRAIT = innerHeight > innerWidth * 1.05 && params.get('layout') !== 'wide' || params.get('layout') === 'tall';
+  if (PORTRAIT) { W = 430; H_ = Math.max(680, Math.min(1000, Math.round(430 * innerHeight / innerWidth))); } else { W = 1280; H_ = 720; }
   const k = Math.min(innerWidth / W, innerHeight / H_);
   const r = k * (devicePixelRatio || 1);
   canvas.width = Math.round(W * r); canvas.height = Math.round(H_ * r);
@@ -312,24 +317,24 @@ function drawDealerButton(g, x, y) {
   text('D', x, y + 1, 14, '#1c2630', 'center', 800, g);
 }
 /** A racetrack (stadium) shape around cx, cy, grown outward by grow. */
-function stadium(g, cx, cy, rx, ry, grow) { const w = rx + grow, h = ry + grow; g.beginPath(); g.roundRect(cx - w, cy - h, 2 * w, 2 * h, h); }
+function stadium(g, cx, cy, rx, ry, grow, round = 1) { const w = rx + grow, h = ry + grow; g.beginPath(); g.roundRect(cx - w, cy - h, 2 * w, 2 * h, Math.max(0, Math.min(w, h) * round)); }
 /**
  * The table, outside in: its shadow on the floor, a padded rail with stitching, the amber
  * racetrack line, a wooden lip, the felt, and the printed betting line. Flat fills only.
  */
-function drawTable(g, cx, cy, rx, ry, s = 1) {
+function drawTable(g, cx, cy, rx, ry, s = 1, round = 1) {
   g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 36 * s; g.shadowOffsetY = 14 * s;
-  stadium(g, cx, cy, rx, ry, 48 * s); g.fillStyle = '#0f1419'; g.fill(); g.restore();
-  stadium(g, cx, cy, rx, ry, 40 * s); g.fillStyle = '#171e25'; g.fill();
-  stadium(g, cx, cy, rx, ry, 31 * s); g.setLineDash([5 * s, 5 * s]); g.lineWidth = 1.3 * s; g.strokeStyle = '#2e3843'; g.stroke(); g.setLineDash([]);
-  stadium(g, cx, cy, rx, ry, 18 * s); g.lineWidth = 5 * s; g.strokeStyle = COL.rail; g.stroke();
-  stadium(g, cx, cy, rx, ry, 10 * s); g.fillStyle = '#3a2a1e'; g.fill();
-  stadium(g, cx, cy, rx, ry, 5 * s); g.fillStyle = '#2a1e15'; g.fill();
-  stadium(g, cx, cy, rx, ry, 0); g.fillStyle = COL.felt; g.fill();
-  stadium(g, cx, cy, rx, ry, -62 * s); g.lineWidth = 2 * s; g.strokeStyle = 'rgba(255,255,255,.16)'; g.stroke();
+  stadium(g, cx, cy, rx, ry, 48 * s, round); g.fillStyle = '#0f1419'; g.fill(); g.restore();
+  stadium(g, cx, cy, rx, ry, 40 * s, round); g.fillStyle = '#171e25'; g.fill();
+  stadium(g, cx, cy, rx, ry, 31 * s, round); g.setLineDash([5 * s, 5 * s]); g.lineWidth = 1.3 * s; g.strokeStyle = '#2e3843'; g.stroke(); g.setLineDash([]);
+  stadium(g, cx, cy, rx, ry, 18 * s, round); g.lineWidth = 5 * s; g.strokeStyle = COL.rail; g.stroke();
+  stadium(g, cx, cy, rx, ry, 10 * s, round); g.fillStyle = '#3a2a1e'; g.fill();
+  stadium(g, cx, cy, rx, ry, 5 * s, round); g.fillStyle = '#2a1e15'; g.fill();
+  stadium(g, cx, cy, rx, ry, 0, round); g.fillStyle = COL.felt; g.fill();
+  stadium(g, cx, cy, rx, ry, -62 * s, round); g.lineWidth = 2 * s; g.strokeStyle = 'rgba(255,255,255,.16)'; g.stroke();
 }
 /** Words printed on the felt, as a real table carries its game and stakes. */
-function feltPrint(s, y, size = 15) { text(s, TX, y, size, COL.print, 'center', 600); }
+function feltPrint(s, y, size = 15) { text(s, W / 2, y, size, COL.print, 'center', 600); }
 /** The dealer's chip rack: tubes of chips seen from above. */
 function drawRack(g, cx, y) {
   const cols = [500, 100, 100, 25, 25, 5, 5, 1];
@@ -402,7 +407,7 @@ canvas.addEventListener('pointerdown', e => {
   clicks.push([x, y]);
 });
 addEventListener('pointermove', e => { const [x, y] = toLogical(e); mouse.x = x; mouse.y = y; if (dragging) dragging.set(x); });
-addEventListener('pointerup', () => { dragging = null; });
+addEventListener('pointerup', e => { dragging = null; if (e.pointerType === 'touch') { mouse.x = -1; mouse.y = -1; } }); // a finger leaves no hover behind
 addEventListener('blur', () => down.clear());
 
 // ---- Audio ------------------------------------------------------------------------------
@@ -462,6 +467,7 @@ function clack(t, k = 1) {
   noise(t + 0.016 + jit() * 0.012, 0.018, 'bandpass', f * 1.08, f, 3, 0.16 * v);
 }
 const chipsIn = amount => { let n = 0, left = Math.round(amount); for (const d of [500, 100, 25, 5, 1]) { n += Math.floor(left / d); left %= d; } return clamp(n, 1, 6); };
+const TAP = COARSE ? 'Tap' : 'Click'; // the instructions say what the player's hand does
 const sfx = {
   /** A chip set down. */
   chip() { if (live_()) clack(now()); },
@@ -762,9 +768,9 @@ function botAct(i) {
 // =========================================================================================
 // Blackjack
 // =========================================================================================
-function newBJ() { return { timers: [], shoe: [], cut: 0, bet: 0, last: 0, hands: [], dealer: [], active: 0, phase: 'bet', ins: 0, msg: 'Click chips to bet, then Deal' }; }
+function newBJ() { return { timers: [], shoe: [], cut: 0, bet: 0, last: 0, hands: [], dealer: [], active: 0, phase: 'bet', ins: 0, msg: `${TAP} chips to bet, then Deal` }; }
 function bjGive(arr, down = false, delay = 0) { const c = dealt(B.shoe.pop(), delay); c.down = down; arr.push(c); later(B, delay, sfx.card); return c; }
-function bjClearTable() { B.hands = []; B.dealer = []; B.phase = 'bet'; B.ins = 0; B.msg = 'Click chips to bet, then Deal'; }
+function bjClearTable() { B.hands = []; B.dealer = []; B.phase = 'bet'; B.ins = 0; B.msg = `${TAP} chips to bet, then Deal`; }
 function bjChip(v) {
   if (B.phase === 'done') bjClearTable();
   if (B.phase !== 'bet' || state.bank < v || B.bet + v > tune.bj_max) return;
@@ -882,9 +888,9 @@ function bjSettle() {
 // =========================================================================================
 // Baccarat (punto banco)
 // =========================================================================================
-function newBac() { return { timers: [], shoe: [], bets: { player: 0, banker: 0, tie: 0 }, last: null, spot: 'player', P: [], Bk: [], phase: 'bet', msg: 'Click a spot, click chips, then Deal', res: null }; }
+function newBac() { return { timers: [], shoe: [], bets: { player: 0, banker: 0, tie: 0 }, last: null, spot: 'player', P: [], Bk: [], phase: 'bet', msg: `${TAP} a spot, ${TAP.toLowerCase()} chips, then Deal`, res: null }; }
 const bacTotal = () => C.bets.player + C.bets.banker + C.bets.tie;
-function bacClearTable() { C.P = []; C.Bk = []; C.res = null; C.bets = { player: 0, banker: 0, tie: 0 }; C.phase = 'bet'; C.msg = 'Click a spot, click chips, then Deal'; }
+function bacClearTable() { C.P = []; C.Bk = []; C.res = null; C.bets = { player: 0, banker: 0, tie: 0 }; C.phase = 'bet'; C.msg = `${TAP} a spot, ${TAP.toLowerCase()} chips, then Deal`; }
 function bacChip(v) {
   if (C.phase === 'done') bacClearTable();
   if (C.phase !== 'bet' || state.bank < v || C.bets[C.spot] + v > tune.bac_max) return;
@@ -1314,11 +1320,12 @@ function drawGin() {
   }
 }
 /** Card groups in a row with gaps between them; laid-off cards drawn lifted. */
-function drawGroups(groups, cy, cw, ch, gap, laid, clickable) {
+function drawGroups(groups, cy, cw, ch, gap, laid, clickable, cx = TX, maxW = Infinity) {
   const cards = groups.reduce((n, g) => n + g.length, 0); if (!cards) return;
-  const used = groups.filter(g => g.length);
-  const w = cw + (cards - 1) * gap + (used.length - 1) * 16;
-  let x = TX - w / 2;
+  const used = groups.filter(g => g.length), gg = maxW < Infinity ? 8 : 16;
+  if (cards > 1) gap = Math.min(gap, (maxW - cw - (used.length - 1) * gg) / (cards - 1)); // squeeze to fit a narrow screen
+  const w = cw + (cards - 1) * gap + (used.length - 1) * gg;
+  let x = cx - w / 2;
   used.forEach(g => {
     g.forEach(c => {
       if (visible(c)) {
@@ -1332,7 +1339,7 @@ function drawGroups(groups, cy, cw, ch, gap, laid, clickable) {
       }
       x += gap;
     });
-    x += 16;
+    x += gg;
   });
   // the last card of the row takes its full width as a target
   if (clickable) ui[ui.length - 1].w = cw;
@@ -1355,11 +1362,244 @@ function drawFigures() {
   text('Suits', 610, 700, 15, COL.muted);
 }
 
+// =========================================================================================
+// Upright phone layouts: 430 wide, as tall as the screen. Same rules and figures, sized for a thumb
+// =========================================================================================
+const PCX = 215;                       // the centre line
+const PANEL = 292, PANEL_S = 232;      // the controls along the bottom: Hold'em's, and the other tables'
+/** Evenly spaced buttons across the screen. */
+function rowP(y, h, items) {
+  const n = items.length, w = (390 - 8 * (n - 1)) / n;
+  items.forEach(([label, fn, opt], k) => button(label, 20 + k * (w + 8), y, w, h, fn, { size: 18, ...opt }));
+}
+function chipTrayP(y, onChip, can) {
+  DENOMS.forEach((v, i) => {
+    const x = PCX + (i - 2) * 72, ok = can(v);
+    const b = hot(x - 30, y - 30, 60, 60, () => onChip(v), { enabled: ok });
+    ctx.save(); ctx.globalAlpha = ok ? 1 : 0.35; drawChip(ctx, x, y, 26, v, ok && hover(b) ? 4 : 0); ctx.restore();
+  });
+}
+function topBarP() {
+  ctx.fillStyle = '#161e26'; ctx.fillRect(0, 0, W, 48);
+  if (state.table) textButton('Lobby', 16, 24, 17, () => leave(), 'left', { enabled: canLeave(), key: 'Escape' });
+  else text(TITLE, 16, 24, 18, COL.text, 'left', 700);
+  const r = textButton('Rules', W - 16, 24, 17, () => openRules(state.table || 'holdem'), 'right', { key: 'KeyR' });
+  text(fmt(state.bank), r.x - 14, 24, 17, COL.text, 'right', 700);
+}
+/** A tall table filling the space between the top bar and the controls. */
+function tableP(panel) {
+  const top = 60, bottom = H_ - panel - 10, cy = (top + bottom) / 2, ry = (bottom - top) / 2 - 30, rx = 176;
+  ctx.fillStyle = COL.room; ctx.fillRect(0, 0, W, H_);
+  drawTable(ctx, PCX, cy, rx, ry, 0.6, 0.55); // squarer ends than Hold'em's, so cards fit across the top and bottom
+  return { cy, ry, ft: cy - ry, fb: cy + ry };
+}
+
+function drawLobbyP() {
+  ctx.fillStyle = COL.room; ctx.fillRect(0, 0, W, H_);
+  topBarP();
+  text(TITLE, 20, 96, 38, COL.text, 'left', 700);
+  text('Four tables, real casino rules, one bankroll', 21, 132, 16, COL.muted, 'left');
+  [0, 1, 2, 3].forEach(k => { ctx.save(); ctx.translate(372, 150); ctx.rotate((k - 1.5) * 0.2); drawCard(ctx, { r: 14, s: k }, -18, -96, 36, 52, true); ctx.restore(); });
+  const short = { holdem: `${fmt(tune.small_blind)}/${fmt(tune.big_blind)} no-limit`, bj: 'Pays 3 to 2', bac: 'Punto banco', gin: `${Math.round(tune.gin_point * 100)}¢ a point` };
+  const tileH = Math.min(260, (H_ - 170 - 70 - 12) / 2);
+  ['holdem', 'bj', 'bac', 'gin'].forEach((id, i) => {
+    const x = 16 + (i % 2) * 207, y = 170 + Math.floor(i / 2) * (tileH + 12), w = 191, cx = x + w / 2;
+    const tile = hot(x, y, w, tileH, () => sit(id), { snd: true });
+    rr(ctx, x, y, w, tileH, 8); ctx.fillStyle = hover(tile) ? '#25303b' : '#1f2933'; ctx.fill();
+    ctx.save(); ctx.translate(cx, y + 70); ctx.scale(0.74, 0.74); drawMiniTable(ctx, id, 0, 0); ctx.restore();
+    text(TABLES[id].name, cx, y + tileH - 102, 19, COL.text, 'center', 700);
+    text(short[id], cx, y + tileH - 76, 15, COL.muted);
+    button('Sit down', x + 12, y + tileH - 58, w - 24, 46, () => sit(id), { size: 17, key: 'Digit' + (i + 1) });
+  });
+  const y = H_ - 40;
+  textButton(muted ? 'Sound off' : 'Sound on', 20, y, 17, () => setMuted(!muted), 'left', { key: 'KeyM' });
+  if (state.bank < tune.reload_below && H.seats[0].stack === 0) textButton(`Reload ${fmt(tune.bankroll)}`, W - 20, y, 17, () => { state.bank += tune.bankroll; sfx.push(); }, 'right');
+}
+
+function drawHoldemP() {
+  const top = 56, Y0 = H_ - PANEL;
+  const SY = Math.max(120, Math.min(240, (Y0 - top - 90) / 1.94)), SX = 165;
+  const cy = top + 24 + SY * 0.94, me = H.seats[0];
+  ctx.fillStyle = COL.room; ctx.fillRect(0, 0, W, H_);
+  drawTable(ctx, PCX, cy, 146, SY - 28, 0.6);
+  SHOE.x = PCX; SHOE.y = cy - SY + 60;
+  const seatP = i => { const a = seatAng(i); return [PCX + SX * Math.cos(a), cy + SY * Math.sin(a)]; };
+  const towardP = (i, t) => { const [x, y] = seatP(i); return [PCX + (x - PCX) * t, cy + (y - cy) * t]; };
+  const pot = potAll() - H.seats.reduce((t, s) => t + s.bet, 0);
+  if (pot > 0) { drawStack(ctx, PCX - 52, cy - 58, pot, false); text(`Pot ${fmt(pot)}`, PCX - 26, cy - 62, 17, COL.text, 'left', 700); }
+  H.board.forEach((c, k) => { if (!visible(c)) return; const [x, y] = cardXY(c, PCX - 142 + k * 58, cy - 38); drawCard(ctx, c, x, y, 52, 74, true); });
+  H.seats.forEach((s, i) => {
+    const [x, y] = seatP(i);
+    const plate = () => { rr(ctx, x - 46, y + 14, 92, 40, 4); ctx.fillStyle = 'rgba(10,14,18,.9)'; ctx.fill(); };
+    if (i === 0 && s.out && s.stack === 0) { drawAvatar(ctx, x, y, 20, s.hue, null, true); plate(); text('Sitting out', x, y + 34, 15, COL.muted); return; }
+    drawAvatar(ctx, x, y, 20, s.hue, H.cur === i ? COL.amber : s.won ? COL.win : null, s.folded || !s.inHand);
+    plate();
+    text(s.name, x, y + 25, 15, s.folded ? COL.dimText : COL.text, 'center', 600);
+    text(s.allIn && s.stack === 0 && H.street !== 'done' ? 'All-in' : fmt(s.stack), x, y + 43, 15, s.folded ? COL.dimText : COL.amber, 'center', 600);
+    const status = s.won ? `Wins ${fmt(s.won)}` : s.shown || s.last;
+    if (status) text(status, x, y + 66, 15, s.won ? COL.win : s.shown ? COL.amber : COL.muted, 'center', s.won || s.shown ? 600 : 400);
+    if (s.cards.length && !s.folded) {
+      const big = i === 0, cw = big ? 54 : 24, ch = big ? 76 : 34;
+      const [ccx, ccy] = big ? [PCX, cy + SY - 58] : y < cy - SY * 0.8 ? [x + 44, y - 2] : [x + 14, y - 16];
+      const face = i === 0 || (s.shown && H.street !== 'deal');
+      s.cards.forEach((c, k) => {
+        if (!visible(c)) return;
+        const [fx, fy] = cardXY(c, ccx - cw - 2 + k * (cw + 4), ccy - ch / 2);
+        drawCard(ctx, c, fx, fy, cw, ch, face, s.best && s.best.includes(c) && H.street === 'done' ? 5 : 0);
+      });
+    }
+    if (s.bet > 0) { const [bx, by] = i === 0 ? [PCX + 78, cy + SY - 52] : towardP(i, 0.5); drawStack(ctx, bx - 12, by + 6, s.bet); }
+    if (H.button === i && H.street !== 'idle') { const [dx, dy] = towardP(i, 0.68); const a = seatAng(i) + Math.PI / 2; drawDealerButton(ctx, dx + Math.cos(a) * 28, dy + Math.sin(a) * 28); }
+  });
+  for (const sl of H.slides) {
+    const k = clamp((state.t - sl.at) / tune.chip_slide, 0, 1); if (k >= 1) continue;
+    const [x, y] = seatP(sl.i); drawStack(ctx, lerp(PCX - 52, x, ease(k)), lerp(cy - 58, y, ease(k)), sl.amount, false);
+  }
+  // the controls
+  slider = null;
+  if (H.msg) text(H.msg, PCX, Y0 + 12, 15, COL.text, 'center', 600);
+  if (me.out || me.stack === 0 && !me.inHand) {
+    text('You are sitting out', PCX, Y0 + 150, 17, COL.muted);
+    rowP(Y0 + 204, 60, [[`Buy in ${fmt(Math.min(tune.buy_in, Math.floor(state.bank)))}`, () => { holdemBuyIn(); if (H.street === 'idle') startHand(); }, { kind: 'primary', enabled: state.bank >= tune.big_blind, key: 'Space' }]]);
+    return;
+  }
+  const myTurn = H.cur === 0 && betting();
+  const toCall = H.currentBet - me.bet, minTo = minRaiseTo(me), maxTo = me.bet + me.stack;
+  const canRaise = myTurn && !me.capped && me.stack > toCall;
+  H.raiseTo = clamp(H.raiseTo || minTo, minTo, maxTo);
+  chipTrayP(Y0 + 160, v => { H.raiseTo = clamp(H.raiseTo + v, minTo, maxTo); sfx.chip(); }, v => canRaise && H.raiseTo + v <= maxTo);
+  if (!myTurn) { text(me.folded ? 'Folded. Waiting for the next hand' : H.street === 'done' ? 'Next hand coming up' : 'Waiting for your turn', PCX, Y0 + 234, 17, COL.muted); return; }
+  const pot2 = potAll();
+  const set = v => () => { H.raiseTo = clamp(v, minTo, maxTo); };
+  rowP(Y0 + 32, 42, [['Min', set(minTo), { enabled: canRaise, size: 16 }], ['½ pot', set(H.currentBet + Math.round((pot2 + toCall) / 2)), { enabled: canRaise, size: 16 }],
+    ['Pot', set(H.currentBet + pot2 + toCall), { enabled: canRaise, size: 16 }], ['All-in', set(maxTo), { enabled: canRaise, size: 16 }]]);
+  const sx0 = 34, sx1 = 316, sy = Y0 + 104, f = maxTo > minTo ? (H.raiseTo - minTo) / (maxTo - minTo) : 1;
+  ctx.globalAlpha = canRaise ? 1 : 0.35;
+  rr(ctx, sx0, sy - 4, sx1 - sx0, 8, 4); ctx.fillStyle = '#2a333c'; ctx.fill();
+  rr(ctx, sx0, sy - 4, (sx1 - sx0) * f, 8, 4); ctx.fillStyle = COL.amber; ctx.fill();
+  ctx.beginPath(); ctx.arc(lerp(sx0, sx1, f), sy, 15, 0, Math.PI * 2); ctx.fillStyle = '#f3efe8'; ctx.fill();
+  ctx.globalAlpha = 1;
+  text(fmt(H.raiseTo), W - 20, sy, 20, COL.text, 'right', 700);
+  if (canRaise) slider = { x: sx0 - 18, y: sy - 24, w: sx1 - sx0 + 36, h: 48, set: x => { H.raiseTo = Math.round(lerp(minTo, maxTo, clamp((x - sx0) / (sx1 - sx0), 0, 1))); } };
+  const rl = H.raiseTo >= maxTo ? `All-in ${fmt(maxTo)}` : H.currentBet === 0 ? `Bet ${fmt(H.raiseTo)}` : `Raise ${fmt(H.raiseTo)}`;
+  rowP(Y0 + 204, 60, [['Fold', () => act(0, 'fold'), { key: 'KeyF' }],
+    toCall <= 0 ? ['Check', () => act(0, 'check'), { key: 'Space' }] : [`Call ${fmt(Math.min(toCall, me.stack))}`, () => act(0, 'call'), { key: 'Space' }],
+    [rl, () => act(0, 'raise', H.raiseTo), { kind: 'primary', enabled: canRaise, key: 'KeyB', size: rl.length > 11 ? 16 : 18 }]]);
+}
+
+function drawBJP() {
+  const { ft, fb, ry } = tableP(PANEL_S), Y0 = H_ - PANEL_S, roomy = ry > 230;
+  SHOE.x = PCX; SHOE.y = ft + 20;
+  drawRack(ctx, PCX, ft + 6);
+  handRow(B.dealer, PCX, ft + 92, 56, 80, 34);
+  if (B.dealer.length >= 2 && B.dealer.every(visible)) {
+    const t = R.bjTotal(B.dealer.filter(c => !c.down)).total;
+    text(B.dealer.some(c => c.down) ? `Dealer shows ${t}` : t > 21 ? `Dealer busts, ${t}` : `Dealer ${t}`, PCX, ft + 148, 17, COL.text, 'center', 600);
+  }
+  if (roomy) feltWords(['Blackjack pays 3 to 2', 'Dealer stands on all 17s', 'Insurance pays 2 to 1'], ft + 182, 21);
+  const xs = B.hands.length > 1 ? [118, 312] : [PCX];
+  const spots = B.hands.length ? B.hands : [{ cards: [], bet: B.bet, res: '' }];
+  spots.forEach((h, k) => {
+    const x = xs[k] || PCX;
+    ell(ctx, x, fb - 46, 40, 26); ctx.lineWidth = 2; ctx.strokeStyle = COL.line; ctx.stroke();
+    if (h.bet) drawStack(ctx, x - (h.bet >= 100 ? 14 : 0), fb - 40, h.bet, true);
+    if (!h.cards.length) return;
+    handRow(h.cards, x, fb - 136, 56, 80, 22);
+    const t = bjT(h), active = B.phase === 'play' && B.active === k;
+    if (h.cards.every(visible)) text(h.res === 'Bust' ? `Bust, ${t}` : R.isNatural(h.cards) && !h.split ? 'Blackjack' : String(t), x, fb - 190, 17, active ? COL.amber : COL.text, 'center', 700);
+    if (h.res) text(h.res + (h.paid > 0 ? ` +${fmt(h.paid)}` : h.paid < 0 ? ` ${fmt(h.paid)}` : ''), x, fb - 82, 16, h.paid > 0 ? COL.win : h.res === 'Push' ? COL.text : COL.lose, 'center', 700);
+  });
+  text(B.ins ? `${B.msg}  ·  Insurance ${fmt(B.ins)}` : B.msg, PCX, Y0 + 12, 15, COL.text, 'center', 600);
+  chipTrayP(Y0 + 82, bjChip, v => (B.phase === 'bet' || B.phase === 'done') && state.bank >= v && (B.phase === 'done' ? v : B.bet + v) <= tune.bj_max);
+  const y = Y0 + 144;
+  if (B.phase === 'bet' || B.phase === 'done') rowP(y, 60, [['Clear', bjClear, { enabled: B.phase === 'bet' && B.bet > 0 }],
+    ['Rebet', bjRebet, { enabled: B.last > 0 && state.bank >= B.last && (B.phase === 'done' || B.bet === 0) }],
+    ['Deal', bjDeal, { kind: 'primary', enabled: B.phase === 'bet' ? B.bet >= tune.bj_min : B.last > 0 && state.bank >= B.last, key: 'Space' }]]);
+  else if (B.phase === 'insurance') rowP(y, 60, [['No insurance', () => bjInsure(false), { key: 'KeyN' }], [`Insure ${fmt(B.hands[0].bet / 2)}`, () => bjInsure(true), { kind: 'primary', key: 'KeyI' }]]);
+  else { const on = B.phase === 'play'; rowP(y, 60, [['Hit', bjHit, { kind: 'primary', enabled: on, key: 'KeyH' }], ['Stand', bjStand, { enabled: on, key: 'KeyS' }],
+    ['Double', bjDouble, { enabled: on && bjCanDouble(), key: 'KeyD' }], ['Split', bjSplit, { enabled: on && bjCanSplit(), key: 'KeyP' }]]); }
+}
+
+function drawBacP() {
+  const { ft, fb, ry } = tableP(PANEL_S), Y0 = H_ - PANEL_S;
+  SHOE.x = PCX; SHOE.y = ft + 20;
+  drawRack(ctx, PCX, ft + 6);
+  const pts = cs => (cs.length >= 2 && cs.every(visible) ? String(R.bacPoint(cs)) : '');
+  const win = C.res && C.res.winner, hy = ft + 116;
+  text('Player', 118, ft + 52, 18, win === 'player' ? COL.win : COL.text, 'center', 700);
+  text('Banker', 312, ft + 52, 18, win === 'banker' ? COL.win : COL.text, 'center', 700);
+  handRow(C.P, 104, hy, 50, 72, 50); handRow(C.Bk, 298, hy, 50, 72, 50);
+  text(pts(C.P), 118, hy + 64, 22, COL.text, 'center', 700); text(pts(C.Bk), 312, hy + 64, 22, COL.text, 'center', 700);
+  const zt = hy + 104, zh = Math.min(130, fb - 24 - zt);
+  const zones = [['player', 'Player', 'pays 1 to 1', ''], ['tie', 'Tie', `pays ${tune.bac_tie_pays} to 1`, ''], ['banker', 'Banker', 'pays 1 to 1', `less ${Math.round(tune.bac_commission * 100)}%`]];
+  zones.forEach(([id, name, pays, more], k) => {
+    const x = 40 + k * 120, w = 110;
+    const zb = hot(x, zt, w, zh, () => bacSpot(id), { enabled: C.phase === 'bet' || C.phase === 'done' });
+    rr(ctx, x, zt, w, zh, 6); ctx.fillStyle = C.spot === id && C.phase === 'bet' ? COL.zoneOn : hover(zb) && zb.enabled ? COL.zoneHi : COL.zone; ctx.fill();
+    if (C.spot === id && C.phase === 'bet') { ctx.fillStyle = COL.amber; ctx.fillRect(x + 14, zt + zh - 6, w - 28, 3); }
+    text(name, x + w / 2, zt + 20, 17, win === id ? COL.win : COL.text, 'center', 700);
+    text(pays, x + w / 2, zt + 42, 14, COL.muted); if (more) text(more, x + w / 2, zt + 60, 14, COL.muted);
+    if (C.bets[id]) drawStack(ctx, x + w / 2 - 18, zt + zh - 24, C.bets[id], true);
+  });
+  if (C.msg) text(C.msg, PCX, Y0 + 12, 15, COL.text, 'center', 600);
+  chipTrayP(Y0 + 82, bacChip, v => (C.phase === 'bet' || C.phase === 'done') && state.bank >= v);
+  rowP(Y0 + 144, 60, [['Clear', bacClear, { enabled: C.phase === 'bet' && bacTotal() > 0 }],
+    ['Rebet', bacRebet, { enabled: !!C.last && (C.phase === 'done' || (C.phase === 'bet' && bacTotal() === 0)) }],
+    ['Deal', bacDeal, { kind: 'primary', enabled: C.phase === 'bet' ? bacTotal() >= tune.bac_min : C.phase === 'done' && !!C.last, key: 'Space' }]]);
+}
+
+function drawGinP() {
+  const { cy, ft, fb } = tableP(PANEL_S), Y0 = H_ - PANEL_S;
+  SHOE.x = PCX; SHOE.y = cy;
+  const res = G.result && !G.result.void ? G.result : null;
+  drawAvatar(ctx, PCX - 70, ft + 26, 18, G.botHue, G.turn === 'bot' ? COL.amber : null, false);
+  text(G.botName + (G.dealer === 'bot' ? ', dealing' : ''), PCX - 44, ft + 26, 16, COL.text, 'left', 600);
+  if (res) drawGroups(ginOrder(G.bot).groups, ft + 92, 36, 52, 26, res.laid, false, PCX, 340);
+  else handRow(G.bot, PCX, ft + 86, 30, 42, 14, { down: true });
+  text(`You ${G.scores.you}  ·  ${G.botName} ${G.scores.bot}  ·  game to ${tune.gin_target}`, PCX, ft + 138, 15, COL.print, 'center', 600);
+  // stock and discard
+  const sy = cy - 40;
+  if (G.stock.length) for (let k = Math.min(4, Math.ceil(G.stock.length / 8)); k >= 0; k--) drawCard(ctx, null, PCX - 92 - k * 1.5, sy - k * 1.5, 60, 84, false);
+  const canDraw = G.turn === 'you' && (G.phase === 'draw' || G.phase === 'offer');
+  const sb = hot(PCX - 100, sy - 8, 76, 100, () => ginDraw('you'), { enabled: canDraw && G.phase === 'draw' && G.stock.length > 0 });
+  text(`Stock ${G.stock.length}`, PCX - 62, sy + 102, 15, sb.enabled ? COL.text : COL.muted);
+  const top = G.discard[G.discard.length - 1];
+  const db = hot(PCX + 24, sy - 8, 76, 100, () => ginTake('you'), { enabled: canDraw && !!top && !G.stockOnly });
+  if (G.discard.length > 1) drawCard(ctx, G.discard[G.discard.length - 2], PCX + 32, sy, 60, 84, true);
+  if (top && visible(top)) { const [x, y] = cardXY(top, PCX + 32, sy); drawCard(ctx, top, x, y, 60, 84, true); }
+  text('Discard', PCX + 62, sy + 102, 15, db.enabled ? COL.text : COL.muted);
+  // your hand
+  const ord = ginOrder(G.you), canDiscard = G.turn === 'you' && G.phase === 'discard';
+  drawGroups(ord.groups, fb - 76, 48, 68, 36, res ? res.laid : null, canDiscard, PCX, 380);
+  if (G.you.length) text(ord.pts === 0 ? 'Gin: every card melded' : `Deadwood ${ord.pts}`, PCX, fb - 22, 16, ord.pts <= tune.gin_knock ? COL.amber : COL.print, 'center', 600);
+  // messages and buttons
+  if (G.final) { const f = G.final, w = f.win === 'you'; text(`${w ? 'You win' : `${G.botName} wins`} ${f.winner} to ${f.loser}. ${w ? 'You collect' : 'You pay'} ${fmt(f.money)}`, PCX, Y0 + 12, 15, w ? COL.win : COL.lose, 'center', 700); }
+  if (G.msg) wrapP(G.msg, Y0 + (G.final ? 40 : 14), 15);
+  const y = Y0 + 144;
+  if (G.phase === 'offer' && G.turn === 'you') rowP(y, 60, [['Pass', () => ginPass('you'), { key: 'Space' }], ['Take upcard', () => ginTake('you'), { kind: 'primary' }]]);
+  else if (canDiscard) {
+    const bd = R.ginBestDiscard(G.you);
+    text(`${TAP} a card to discard it`, PCX, y - 30, 16, COL.muted);
+    rowP(y, 60, [[bd.pts === 0 ? 'Gin' : `Knock (${bd.pts})`, () => ginKnock('you'), { kind: 'primary', enabled: bd.pts <= tune.gin_knock, key: 'KeyK' }]]);
+  } else if (G.phase === 'draw' && G.turn === 'you') rowP(y, 60, [['Draw from stock', () => ginDraw('you'), { key: 'Space' }]]);
+  else if (G.phase === 'over') rowP(y, 60, [[G.final ? 'New game' : 'Next hand', ginNext, { kind: 'primary', key: 'Space' }]]);
+}
+/** A message in up to three lines across the narrow screen. */
+function wrapP(msg, y, size) {
+  ctx.font = `600 ${size}px ${FONT}`;
+  const words = msg.split(' '), lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 390 && line) { lines.push(line); line = w; } else line = t; }
+  lines.push(line);
+  lines.slice(0, 3).forEach((l, k) => text(l, PCX, y + k * 22, size, COL.text, 'center', 600));
+}
+
 // ---- Rules overlay ----------------------------------------------------------------------
 const rulesEl = document.getElementById('rules');
+const rulesSound = document.getElementById('rulesSound');
 function openRules(g) {
-  rulesEl.hidden = false; showRules(g); rulesEl.scrollTop = 0;
+  rulesEl.hidden = false; showRules(g); rulesEl.scrollTop = 0; rulesSound.textContent = muted ? 'Sound off' : 'Sound on';
 }
+rulesSound.addEventListener('click', () => { startAudio(); setMuted(!muted); sfx.click(); rulesSound.textContent = muted ? 'Sound off' : 'Sound on'; });
 function showRules(g) {
   state.rulesFor = g;
   rulesEl.querySelectorAll('section').forEach(s => { s.hidden = s.dataset.g !== g; });
@@ -1396,16 +1636,17 @@ addEventListener('keydown', e => { if (!rulesEl.hidden && (e.code === 'Escape' |
 
 // ---- Scenes -------------------------------------------------------------------------------
 const TABLE_DRAW = { holdem: drawHoldem, bj: drawBJ, bac: drawBac, gin: drawGin };
+const TABLE_DRAW_P = { holdem: drawHoldemP, bj: drawBJP, bac: drawBacP, gin: drawGinP };
 const TABLE_STATE = () => ({ holdem: H, bj: B, bac: C, gin: G })[state.table];
 const scenes = {
   figures: { update(dt) { state.t += dt; }, draw: drawFigures },
   title: {
     update(dt) { state.t += dt; if (pressed('Enter')) sit('holdem'); },
-    draw: drawLobby,
+    draw() { PORTRAIT ? drawLobbyP() : drawLobby(); },
   },
   play: {
     update(dt) { state.t += dt; runTimers(TABLE_STATE(), dt); },
-    draw() { TABLE_DRAW[state.table](); topBar(); },
+    draw() { if (PORTRAIT) { TABLE_DRAW_P[state.table](); topBarP(); } else { TABLE_DRAW[state.table](); topBar(); } },
   },
 };
 
@@ -1432,6 +1673,13 @@ function tick() {
 function drawFrame() {
   ui = []; uiFresh = true;
   scenes[scene].draw();
+  if (!PORTRAIT && COARSE && innerHeight < 500 && scene !== 'figures') { // a phone on its side: the tables are laid out upright
+    ui = [];
+    ctx.fillStyle = 'rgba(22,30,38,.97)'; ctx.fillRect(0, 0, W, H_);
+    ctx.save(); ctx.translate(W / 2, H_ / 2 - 90); ctx.rotate(-Math.PI / 2); drawCard(ctx, { r: 14, s: 0 }, -45, -32, 64, 90, true); ctx.restore();
+    text('Turn your phone upright to play', W / 2, H_ / 2 + 30, 52, COL.text, 'center', 700);
+    text('The tables are laid out for a phone held upright', W / 2, H_ / 2 + 96, 30, COL.muted);
+  }
   canvas.style.cursor = ui.some(b => b.enabled && hover(b)) || dragging ? 'pointer' : 'default';
 }
 function frame() { tick(); requestAnimationFrame(frame); }

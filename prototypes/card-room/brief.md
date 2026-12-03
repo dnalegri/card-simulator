@@ -19,12 +19,13 @@ also in addition there should be a rules section for the player to look at for h
 Change: let's also add gin rummy, source from this https://www.britannica.com/topic/gin-rummy
 After play: can we improve the table design a bit based on these references? i know it is 2d but can we add some more elements to the asset to make it look more like a table? let's also work on the menu screen design to improve it to look better, i have attached the cards for font reference and symbol reference (references/table-blue.png, references/table-brown.png, references/card-faces.png)
 After play: when betting and clicking the sound does not sound rich or meaningful, and the sound of going around the table doesn't either. the sounds need improvement in general. from the main menu select screen to clicking on chips and cards. this needs improvement and should sound less arcadey
+After play: Yes, make it mobile
 
 **Pitch:** Sit down at a dark online-style card room, pick Hold'em, Blackjack, Baccarat or Gin Rummy, and play real casino and parlour hands with clickable chips from one bankroll.
 
 **Genre:** casino card games (board-and-abstract, luck variant)
 
-**Controls:** mouse only. Click a table to sit; click chips to build a bet; action buttons Fold, Check, Call, Bet/Raise (size slider with ½ pot, pot, all-in), Hit, Stand, Double, Split, Insurance, Deal; Gin: click stock or discard to draw, click a card to discard, Knock or Gin when allowed. A Rules button is always on screen.
+**Controls:** mouse, or touch on a phone held upright. Click a table to sit; click chips to build a bet; action buttons Fold, Check, Call, Bet/Raise (size slider with ½ pot, pot, all-in), Hit, Stand, Double, Split, Insurance, Deal; Gin: click stock or discard to draw, click a card to discard, Knock or Gin when allowed. A Rules button is always on screen.
 
 **Question:** do the four tables feel like real card-room play, with correct rules and satisfying chips and cards?
 
@@ -63,6 +64,7 @@ Hold'em bots play tight-aggressive with randomness: they raise good hands, bluff
 - [x] Rules section for all four games: hand rankings, actions (call, raise, fold, check, all-in, hit, stand, double, split, knock), bet sizes and payouts, each rule marked Britannica or standard practice
 - [x] Short pauses for dealing and bot moves; the pot slides to the winner
 - [x] Table sounds built from filtered noise and wooden tones in a small room: clay chip clacks (one per chip in a bet), card swishes and flips, a knuckle knock for a check or a gin knock, a riffle shuffle before each deal, chips pushed with a pot, soft presses for menus and buttons, and a two-note wooden cue for your turn
+- [x] Phones held upright get their own layouts: a tall table, a top bar with the bankroll, the lobby as a two-by-two grid, and controls along the bottom sized for a thumb (buttons about 50px high, 14px text at the smallest); a phone on its side is asked to turn upright; wide screens keep the desktop layout
 
 ## Keep
 -
