@@ -193,13 +193,16 @@ const events = [];
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 function fit() {
-  PORTRAIT = innerHeight > innerWidth * 1.05 && params.get('layout') !== 'wide' || params.get('layout') === 'tall';
-  if (PORTRAIT) { W = 430; H_ = Math.max(680, Math.min(1000, Math.round(430 * innerHeight / innerWidth))); } else { W = 1280; H_ = 720; }
-  const k = Math.min(innerWidth / W, innerHeight / H_);
+  // the space left inside any padding the host puts around the page (a phone app's status and home bars)
+  const cs = getComputedStyle(document.documentElement);
+  const vw = innerWidth, vh = innerHeight - ((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0));
+  PORTRAIT = vh > vw * 1.05 && params.get('layout') !== 'wide' || params.get('layout') === 'tall';
+  if (PORTRAIT) { W = 430; H_ = Math.max(680, Math.min(1000, Math.round(430 * vh / vw))); } else { W = 1280; H_ = 720; }
+  const k = Math.min(vw / W, vh / H_);
   const r = k * (devicePixelRatio || 1);
   canvas.width = Math.round(W * r); canvas.height = Math.round(H_ * r);
   canvas.style.width = Math.round(W * k) + 'px'; canvas.style.height = Math.round(H_ * k) + 'px';
-  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H_ * k) / 2)) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((vh - H_ * k) / 2)) + 'px';
   ctx.setTransform(r, 0, 0, r, 0, 0);
 }
 addEventListener('resize', fit); fit();
